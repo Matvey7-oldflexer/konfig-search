@@ -1,0 +1,639 @@
+import type { AnyCategory, CityPublic, ComponentItem } from './types';
+import { estimateSingleItemDelivery } from './delivery';
+
+// Russian <-> English hardware synonyms, transliterations & common shorthand fixes
+const SYNONYM_MAP: Record<string, string[]> = {
+  'ртх': ['rtx'],
+  'рткс': ['rtx'],
+  'гтх': ['gtx'],
+  'рх': ['rx'],
+  'радеон': ['radeon', 'rx'],
+  'нвидиа': ['nvidia', 'rtx', 'geforce'],
+  'рязань': ['ryzen'],
+  'райзен': ['ryzen'],
+  'интел': ['intel'],
+  'ай3': ['i3'],
+  'ай5': ['i5'],
+  'ай7': ['i7'],
+  'ай9': ['i9'],
+  'ультра': ['ultra'],
+  'ссд': ['ssd'],
+  'озу': ['ram', 'ddr'],
+  'оперативка': ['ram', 'ddr'],
+  'материнка': ['mobo'],
+  'плата': ['mobo'],
+  'видюха': ['gpu'],
+  'видеокарта': ['gpu'],
+  'проц': ['cpu'],
+  'процессор': ['cpu'],
+  'бп': ['psu'],
+  'кулер': ['cooler'],
+  'водянка': ['aio', 'сжо', 'cooler'],
+  'сжо': ['aio', 'cooler'],
+  'корпус': ['case'],
+  'ноут': ['laptop'],
+  'ноутбук': ['laptop'],
+  'ноутбуки': ['laptop'],
+  'моник': ['monitor'],
+  'монитор': ['monitor'],
+  'мониторы': ['monitor'],
+  'клава': ['keyboard'],
+  'клавиатура': ['keyboard'],
+  'мышка': ['mouse'],
+  'мышь': ['mouse'],
+  'уши': ['headset'],
+  'наушники': ['headset'],
+  'гарнитура': ['headset'],
+  'беспроводная': ['wireless', 'беспровод'],
+  'беспроводные': ['wireless', 'беспровод'],
+  'механика': ['механич', 'mechanical'],
+  'ам5': ['am5'],
+  'ам4': ['am4'],
+  'ддр5': ['ddr5'],
+  'ддр4': ['ddr4'],
+  'ипс': ['ips'],
+  'олед': ['oled'],
+  '2к': ['2560x1440', 'qhd', '2k'],
+  '4к': ['3840x2160', '4k'],
+  'фулхд': ['1920x1080', 'full hd'],
+  'вайфай': ['wifi', 'wi-fi'],
+  'бт': ['bluetooth'],
+  'твс': ['tws'],
+  'смартфон': ['smartphone'],
+  'смартфоны': ['smartphone'],
+  'телефон': ['smartphone'],
+  'айфон': ['iphone', 'smartphone'],
+  'iphone': ['iphone', 'smartphone'],
+  'самсунг': ['samsung'],
+  'сяоми': ['xiaomi'],
+  'поко': ['poco'],
+  'хонор': ['honor'],
+  'телевизор': ['tv'],
+  'телевизоры': ['tv'],
+  'телик': ['tv'],
+  'тв': ['tv'],
+  'планшет': ['tablet'],
+  'планшеты': ['tablet'],
+  'айпад': ['ipad', 'tablet'],
+  'ipad': ['ipad', 'tablet'],
+  'вебка': ['webcam'],
+  'вебкамера': ['webcam'],
+  'камера': ['webcam'],
+  'микрофон': ['microphone'],
+  'хдд': ['hdd'],
+  'жесткий': ['hdd'],
+  'про': ['pro'],
+  'макс': ['max'],
+  'мини': ['mini'],
+};
+
+const RU_TO_EN_KEY: Record<string, string> = {
+  й: 'q', ц: 'w', у: 'e', к: 'r', е: 't', н: 'y', г: 'u', ш: 'i', щ: 'o', з: 'p',
+  ф: 'a', ы: 's', в: 'd', а: 'f', п: 'g', р: 'h', о: 'j', л: 'k', д: 'l',
+  я: 'z', ч: 'x', с: 'c', м: 'v', и: 'b', т: 'n', ь: 'm',
+};
+
+const RU_LETTER_TO_LATIN: Record<string, string> = {
+  ф: 'f', к: 'k', х: 'x', т: 't', с: 's', г: 'g', в: 'v', р: 'r', а: 'a', е: 'e', о: 'o', м: 'm', н: 'n', и: 'i',
+};
+
+function normText(s: string): string {
+  return (s || '').toLowerCase().replaceAll('ё', 'е').trim();
+}
+
+function fixKeyboardLayout(tok: string): string {
+  let out = '';
+  for (const ch of tok) out += RU_TO_EN_KEY[ch] ?? ch;
+  return out;
+}
+
+function fixModelSuffix(tok: string): string {
+  // Turns "7500ф" -> "7500f", "14600кф" -> "14600kf", "5060ти" -> "5060ti"
+  if (/^\d{3,5}[а-я]+$/.test(tok)) {
+    return tok
+      .replace(/ти$/, 'ti')
+      .replace(/х3д$/, 'x3d')
+      .replace(/кф$/, 'kf')
+      .replace(/[а-я]/g, (c) => RU_LETTER_TO_LATIN[c] ?? c);
+  }
+  return tok;
+}
+
+export interface ParsedSearchQuery {
+  raw: string;
+  tokens: string[][];
+  max_price: number | null;
+  min_price: number | null;
+  inferred_category: AnyCategory | null;
+}
+
+export function parseSmartQuery(rawQuery: string): ParsedSearchQuery {
+  let clean = normText(rawQuery);
+  let maxPrice: number | null = null;
+  let minPrice: number | null = null;
+
+  // Parse "до 80к" / "до 120000" / "от 30к"
+  const maxMatch = clean.match(/до\s*(\d+(?:[.,]\d+)?)\s*(к|k|тыс|р|₽)?/);
+  if (maxMatch) {
+    let v = Number(maxMatch[1].replace(',', '.'));
+    if (maxMatch[2] && ['к', 'k', 'тыс'].includes(maxMatch[2])) v *= 1000;
+    else if (v < 1000) v *= 1000;
+    maxPrice = Math.round(v);
+    clean = clean.replace(maxMatch[0], ' ');
+  }
+  const minMatch = clean.match(/от\s*(\d+(?:[.,]\d+)?)\s*(к|k|тыс|р|₽)?/);
+  if (minMatch) {
+    let v = Number(minMatch[1].replace(',', '.'));
+    if (minMatch[2] && ['к', 'k', 'тыс'].includes(minMatch[2])) v *= 1000;
+    else if (v < 1000) v *= 1000;
+    minPrice = Math.round(v);
+    clean = clean.replace(minMatch[0], ' ');
+  }
+
+  let inferredCategory: AnyCategory | null = null;
+  const rawTokens = clean
+    .replace(/[^a-zа-я0-9.+\-]+/g, ' ')
+    .split(/\s+/)
+    .filter((t) => t.length >= 2);
+
+  const expanded: string[][] = [];
+  for (const tok of rawTokens) {
+    if (['для', 'под', 'или', 'без', 'гб', 'гц', 'руб'].includes(tok)) continue;
+    const alts = new Set<string>([tok]);
+    const fixedModel = fixModelSuffix(tok);
+    if (fixedModel !== tok) alts.add(fixedModel);
+    const syns = SYNONYM_MAP[tok];
+    if (syns) {
+      for (const s of syns) alts.add(s);
+      if (!inferredCategory) {
+        for (const s of syns) {
+          if (['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor', 'laptop', 'smartphone', 'tv', 'tablet', 'keyboard', 'mouse', 'headset', 'webcam', 'microphone'].includes(s)) {
+            inferredCategory = s as AnyCategory;
+          }
+        }
+      }
+    }
+    if (/^[а-я]{3,}$/.test(tok) && !syns) {
+      const enLayout = fixKeyboardLayout(tok);
+      if (/[a-z]{3,}/.test(enLayout)) alts.add(enLayout);
+    }
+    // Expand compact forms like "16гб" -> "16" + "16gb"
+    const gbMatch = tok.match(/^(\d{1,3})(гб|gb)$/);
+    if (gbMatch) {
+      alts.add(`${gbMatch[1]} гб`);
+      alts.add(`${gbMatch[1]}gb`);
+      alts.add(gbMatch[1]);
+    }
+    const tbMatch = tok.match(/^(\d)(тб|tb)$/);
+    if (tbMatch) {
+      alts.add(`${tbMatch[1]} тб`);
+      alts.add(`${Number(tbMatch[1]) * 1000}`);
+    }
+    expanded.push([...alts]);
+  }
+
+  return { raw: rawQuery, tokens: expanded, max_price: maxPrice, min_price: minPrice, inferred_category: inferredCategory };
+}
+
+export function computePerformancePerRub(item: ComponentItem): { score: number; metric_label: string; value_index: number } {
+  const p = Math.max(1, item.price);
+  const b = item.benchmarks || {};
+  const s = item.specs || {};
+
+  if (item.category === 'gpu') {
+    const g = Number(b.gaming_1440p ?? b.gaming_1080p ?? 40);
+    const vram = Number(s.vram_gb ?? 8);
+    return {
+      score: Math.round(g),
+      metric_label: `${Math.round(p / Math.max(1, vram)).toLocaleString('ru-RU')} ₽ / ГБ VRAM`,
+      value_index: Math.round((g / (p / 10000)) * 10) / 10,
+    };
+  }
+  if (item.category === 'cpu') {
+    const c = Math.round(0.6 * Number(b.gaming_ipc ?? 50) + 0.4 * Number(b.multicore ?? 50));
+    const cores = Number(s.cores ?? 6);
+    return {
+      score: c,
+      metric_label: `${Math.round(p / Math.max(1, cores)).toLocaleString('ru-RU')} ₽ / ядро`,
+      value_index: Math.round((c / (p / 10000)) * 10) / 10,
+    };
+  }
+  if (item.category === 'ssd') {
+    const gb = Number(s.gb ?? 1000);
+    const rubPerTb = Math.round((p / Math.max(250, gb)) * 1000);
+    return {
+      score: Math.round(Number(b.ssd_score ?? 75)),
+      metric_label: `${rubPerTb.toLocaleString('ru-RU')} ₽ / ТБ`,
+      value_index: Math.round((Number(b.ssd_score ?? 75) / (p / 10000)) * 10) / 10,
+    };
+  }
+  if (item.category === 'ram') {
+    const gb = Number(s.gb ?? 16);
+    return {
+      score: Math.round(Number(b.speed_score ?? 75)),
+      metric_label: `${Math.round(p / Math.max(8, gb)).toLocaleString('ru-RU')} ₽ / ГБ`,
+      value_index: Math.round((Number(b.speed_score ?? 75) / (p / 10000)) * 10) / 10,
+    };
+  }
+  if (item.category === 'monitor') {
+    const ov = Number(b.overall_score ?? 50);
+    const hz = Number(s.refresh_hz ?? 60);
+    return {
+      score: Math.round(ov),
+      metric_label: `${Math.round(p / Math.max(60, hz)).toLocaleString('ru-RU')} ₽ / Гц`,
+      value_index: Math.round((ov / (p / 10000)) * 10) / 10,
+    };
+  }
+  if (item.category === 'laptop') {
+    const ov = Number(b.overall_score ?? 50);
+    return {
+      score: Math.round(ov),
+      metric_label: `Индекс ${Math.round(ov)}/100 · ${Math.round(p / Math.max(1, ov)).toLocaleString('ru-RU')} ₽/балл`,
+      value_index: Math.round((ov / (p / 10000)) * 10) / 10,
+    };
+  }
+  const ov = Number(b.overall_score ?? b.quality ?? b.reliability ?? b.cooling_quality ?? b.case_quality ?? 65);
+  return {
+    score: Math.round(ov),
+    metric_label: `Индекс ${Math.round(ov)}/100`,
+    value_index: Math.round((ov / (p / 10000)) * 10) / 10,
+  };
+}
+
+export interface CatalogFilterParams {
+  q?: string;
+  vertical?: string;
+  category?: string;
+  brand?: string;
+  store?: string;
+  min_price?: number;
+  max_price?: number;
+  sort?: string;
+  limit?: number;
+  offset?: number;
+  // Normalized category-specific Super-Filters (E-Katalog style)
+  panel?: string;       // IPS | VA | OLED | TN
+  res_tier?: string;    // Full HD | 2K QHD | UltraWide 2K | 4K | Full HD+ | 2.5K+
+  min_hz?: number;      // 60 | 100 | 120 | 144 | 240
+  diag?: string;        // <=24 | 27 | >=32 | <=14 | 15-16 | >=17
+  has_usbc?: boolean;
+  has_dp?: boolean;
+  has_dgpu?: boolean;
+  min_ram?: number;
+  min_ssd?: number;
+  min_vram?: number;
+  socket?: string;
+  ram_type?: string;
+  wireless?: string;    // any | yes | no
+  only_deals?: boolean;
+}
+
+export function filterAndRankCatalog(
+  allItems: ComponentItem[],
+  params: CatalogFilterParams,
+  city: CityPublic
+): {
+  total: number;
+  items: Array<ComponentItem & { efficiency: ReturnType<typeof computePerformancePerRub>; delivery_est: { cost: number; days_label: string; pickup_free: boolean } }>;
+  facets: {
+    categories: Record<string, number>;
+    brands: Array<{ name: string; count: number }>;
+    min_price: number;
+    max_price: number;
+    panels: string[];
+    res_tiers: string[];
+    sockets: string[];
+  };
+  parsed_query: ParsedSearchQuery | null;
+} {
+  const parsed = params.q && params.q.trim() ? parseSmartQuery(params.q) : null;
+  const effMaxPrice = params.max_price || parsed?.max_price || 0;
+  const effMinPrice = params.min_price || parsed?.min_price || 0;
+
+  // Base in-stock pool
+  let pool = allItems.filter((it) => it.in_stock && it.price > 0 && !it.is_trap);
+
+  if (params.store && params.store !== 'all') {
+    pool = pool.filter((it) => it.offers.some((o) => o.store_id === params.store && o.in_stock));
+  }
+
+  // Compute global category counts BEFORE category filter (after query if any)
+  const scoredMatches: Array<{ item: ComponentItem; relevance: number }> = [];
+  for (const it of pool) {
+    let relevance = 1;
+    if (parsed && parsed.tokens.length > 0) {
+      const hay = `${it.name} ${it.brand} ${it.mpn} ${it.category} ${it.vertical} ${it.raw_title} ${it.description} ${it.search_text || ''}`
+        .toLowerCase()
+        .replaceAll('ё', 'е');
+      const nameLow = it.name.toLowerCase().replaceAll('ё', 'е');
+      let matchedGroups = 0;
+      let bonus = 0;
+      for (const alts of parsed.tokens) {
+        let hit = false;
+        for (const alt of alts) {
+          if (hay.includes(alt)) {
+            hit = true;
+            if (nameLow.includes(alt)) bonus += 3;
+            else bonus += 1;
+            break;
+          }
+        }
+        if (hit) matchedGroups += 1;
+      }
+      if (matchedGroups < parsed.tokens.length) continue;
+      relevance = matchedGroups * 10 + bonus;
+      if (parsed.inferred_category && it.category === parsed.inferred_category) relevance += 15;
+    }
+    scoredMatches.push({ item: it, relevance });
+  }
+
+  const catCounts: Record<string, number> = {};
+  for (const { item } of scoredMatches) {
+    catCounts[item.category] = (catCounts[item.category] || 0) + 1;
+  }
+
+  // Apply category / vertical filter
+  let filtered = scoredMatches.filter(({ item }) => {
+    if (params.category && params.category !== 'all') {
+      if (params.category === 'pc_parts') {
+        if (item.vertical !== 'pc_parts') return false;
+      } else if (params.category === 'peripheral') {
+        if (item.vertical !== 'peripheral') return false;
+      } else if (item.category !== params.category) {
+        return false;
+      }
+    }
+    if (params.vertical && params.vertical !== 'all' && item.vertical !== params.vertical) return false;
+    return true;
+  });
+
+  // Collect facets within selected category (before narrow spec filters)
+  const brandMap = new Map<string, number>();
+  const panelSet = new Set<string>();
+  const resSet = new Set<string>();
+  const sockSet = new Set<string>();
+  let minP = Infinity;
+  let maxP = 0;
+  for (const { item } of filtered) {
+    brandMap.set(item.brand, (brandMap.get(item.brand) || 0) + 1);
+    if (item.price < minP) minP = item.price;
+    if (item.price > maxP) maxP = item.price;
+    if (typeof item.specs.panel_type === 'string') panelSet.add(item.specs.panel_type);
+    if (typeof item.specs.res_tier === 'string') resSet.add(item.specs.res_tier);
+    if (typeof item.specs.socket === 'string') sockSet.add(item.specs.socket);
+  }
+
+  // Apply normalized Super-Filters
+  filtered = filtered.filter(({ item }) => {
+    const s = item.specs;
+    if (params.brand && params.brand !== 'all' && item.brand.toLowerCase() !== params.brand.toLowerCase()) return false;
+    if (effMinPrice > 0 && item.price < effMinPrice) return false;
+    if (effMaxPrice > 0 && item.price > effMaxPrice) return false;
+    if (params.panel && params.panel !== 'all' && String(s.panel_type || '').toUpperCase() !== params.panel.toUpperCase()) return false;
+    if (params.res_tier && params.res_tier !== 'all' && String(s.res_tier || '') !== params.res_tier) return false;
+    if (params.min_hz && params.min_hz > 0 && Number(s.refresh_hz ?? 0) < params.min_hz) return false;
+    if (params.diag && params.diag !== 'all') {
+      const d = Number(s.diagonal_in ?? 0);
+      if (params.diag === 'le24' && (d <= 0 || d > 24.5)) return false;
+      if (params.diag === '27' && (d < 26 || d > 28.5)) return false;
+      if (params.diag === 'ge32' && d < 31) return false;
+      if (params.diag === 'le14' && (d <= 0 || d > 14.6)) return false;
+      if (params.diag === '15-16' && (d < 15 || d > 16.5)) return false;
+      if (params.diag === 'ge17' && d < 17) return false;
+    }
+    if (params.has_usbc && !s.has_usbc) return false;
+    if (params.has_dp && !s.has_dp) return false;
+    if (params.has_dgpu && !s.has_dgpu) return false;
+    if (params.min_ram && params.min_ram > 0 && Number(s.ram_gb ?? s.gb ?? 0) < params.min_ram) return false;
+    if (params.min_ssd && params.min_ssd > 0 && Number(s.ssd_gb ?? s.gb ?? 0) < params.min_ssd) return false;
+    if (params.min_vram && params.min_vram > 0 && Number(s.vram_gb ?? 0) < params.min_vram) return false;
+    if (params.socket && params.socket !== 'all' && String(s.socket || '') !== params.socket) return false;
+    if (params.ram_type && params.ram_type !== 'all' && String(s.ram_type || '').toUpperCase() !== params.ram_type.toUpperCase()) return false;
+    if (params.wireless === 'yes' && !s.wireless) return false;
+    if (params.wireless === 'no' && Boolean(s.wireless)) return false;
+    if (params.only_deals) {
+      const ps = item.price_stats;
+      if (!ps || (ps.history_drop_pct < 3 && ps.store_spread_pct < 5)) return false;
+    }
+    return true;
+  });
+
+  // Sort
+  const sortMode = params.sort || (parsed ? 'relevance' : 'value_desc');
+  const enriched = filtered.map(({ item, relevance }) => ({
+    ...item,
+    _rel: relevance,
+    efficiency: computePerformancePerRub(item),
+    delivery_est: estimateSingleItemDelivery(item.category, item.specs, city),
+  }));
+
+  if (sortMode === 'price_asc') enriched.sort((a, b) => a.price - b.price);
+  else if (sortMode === 'price_desc') enriched.sort((a, b) => b.price - a.price);
+  else if (sortMode === 'score_desc') enriched.sort((a, b) => b.efficiency.score - a.efficiency.score || a.price - b.price);
+  else if (sortMode === 'deal_desc') {
+    enriched.sort((a, b) => {
+      const da = Math.max(a.price_stats?.history_drop_pct || 0, a.price_stats?.store_spread_pct || 0);
+      const db = Math.max(b.price_stats?.history_drop_pct || 0, b.price_stats?.store_spread_pct || 0);
+      return db - da || a.price - b.price;
+    });
+  } else if (sortMode === 'relevance') {
+    enriched.sort((a, b) => b._rel - a._rel || b.efficiency.value_index - a.efficiency.value_index || a.price - b.price);
+  } else {
+    // value_desc (price/performance leader)
+    enriched.sort((a, b) => b.efficiency.value_index - a.efficiency.value_index || a.price - b.price);
+  }
+
+  const offset = Math.max(0, params.offset || 0);
+  const limit = Math.max(1, Math.min(80, params.limit || 36));
+  const page = enriched.slice(offset, offset + limit).map(({ _rel: _unused, ...rest }) => rest);
+
+  const brands = [...brandMap.entries()]
+    .map(([name, count]) => ({ name, count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ru'));
+
+  return {
+    total: enriched.length,
+    items: page,
+    facets: {
+      categories: catCounts,
+      brands,
+      min_price: Number.isFinite(minP) ? minP : 0,
+      max_price: maxP,
+      panels: [...panelSet].sort(),
+      res_tiers: [...resSet],
+      sockets: [...sockSet].sort(),
+    },
+    parsed_query: parsed,
+  };
+}
+
+// ---------- Side-by-Side Comparison Matrix ("Show Only Differences" + Best-in-Row Highlight) ----------
+
+const SPEC_LABELS: Record<string, { label: string; unit?: string; higherBetter?: boolean }> = {
+  diagonal_in: { label: 'Диагональ', unit: '"', higherBetter: true },
+  panel_type: { label: 'Матрица' },
+  resolution: { label: 'Разрешение' },
+  res_tier: { label: 'Класс экрана' },
+  refresh_hz: { label: 'Частота обновления', unit: ' Гц', higherBetter: true },
+  response_ms: { label: 'Отклик', unit: ' мс', higherBetter: false },
+  brightness_nits: { label: 'Яркость', unit: ' кд/м²', higherBetter: true },
+  has_dp: { label: 'DisplayPort' },
+  has_hdmi: { label: 'HDMI' },
+  has_usbc: { label: 'USB Type-C' },
+  has_sync: { label: 'FreeSync / G-Sync' },
+  has_speakers: { label: 'Встроенные динамики' },
+  curved: { label: 'Изогнутый экран' },
+  cpu_model: { label: 'Процессор' },
+  gpu_model: { label: 'Видеокарта' },
+  ram_gb: { label: 'Оперативная память', unit: ' ГБ', higherBetter: true },
+  ssd_gb: { label: 'Накопитель SSD', unit: ' ГБ', higherBetter: true },
+  os: { label: 'Операционная система' },
+  socket: { label: 'Сокет' },
+  cores: { label: 'Ядер', higherBetter: true },
+  threads: { label: 'Потоков', higherBetter: true },
+  tdp: { label: 'Теплопакет TDP', unit: ' Вт', higherBetter: false },
+  pl2_tdp: { label: 'Пиковый PL2', unit: ' Вт', higherBetter: false },
+  pcie_gen: { label: 'Версия PCIe', unit: '.0', higherBetter: true },
+  vram_gb: { label: 'Видеопамять VRAM', unit: ' ГБ', higherBetter: true },
+  mem_bw_gbs: { label: 'Пропускная способность', unit: ' ГБ/с', higherBetter: true },
+  has_cuda: { label: 'NVIDIA CUDA' },
+  length_mm: { label: 'Длина', unit: ' мм', higherBetter: false },
+  ram_type: { label: 'Тип памяти' },
+  gb: { label: 'Объём', unit: ' ГБ', higherBetter: true },
+  mhz: { label: 'Частота ОЗУ', unit: ' МГц', higherBetter: true },
+  cl: { label: 'Тайминг CL', higherBetter: false },
+  read_mbs: { label: 'Чтение', unit: ' МБ/с', higherBetter: true },
+  tbw: { label: 'Ресурс записи', unit: ' TBW', higherBetter: true },
+  wattage: { label: 'Мощность', unit: ' Вт', higherBetter: true },
+  efficiency: { label: 'Сертификат КПД' },
+  tier_label: { label: 'Класс надёжности' },
+  has_12vhpwr: { label: 'Разъём ATX 3.1 / 12V-2x6' },
+  tdp_rating: { label: 'Рассеиваемый TDP', unit: ' Вт', higherBetter: true },
+  noise_dba: { label: 'Уровень шума', unit: ' дБА', higherBetter: false },
+  vrm_tier: { label: 'Уровень VRM', higherBetter: true },
+  has_wifi: { label: 'Встроенный Wi-Fi' },
+  form_factor: { label: 'Форм-фактор' },
+  max_gpu_length_mm: { label: 'Макс. длина GPU', unit: ' мм', higherBetter: true },
+  switch_type: { label: 'Тип переключателей' },
+  connection: { label: 'Подключение' },
+  wireless: { label: 'Беспроводная' },
+  backlight: { label: 'Подсветка' },
+  dpi: { label: 'Разрешение сенсора', unit: ' DPI', higherBetter: true },
+  has_mic: { label: 'Микрофон' },
+  has_anc: { label: 'Активное шумоподавление' },
+  impedance_ohm: { label: 'Импеданс', unit: ' Ом' },
+  camera_mp: { label: 'Основная камера', unit: ' МП', higherBetter: true },
+  has_5g: { label: 'Поддержка 5G' },
+  has_nfc: { label: 'Модуль NFC' },
+  smart_tv: { label: 'Smart TV' },
+  has_lte: { label: 'Поддержка LTE / SIM' },
+  fps: { label: 'Кадров в секунду', unit: ' FPS', higherBetter: true },
+  mic_type: { label: 'Тип микрофона' },
+  rpm: { label: 'Скорость шпинделя', unit: ' об/мин', higherBetter: true },
+};
+
+export interface ComparisonRow {
+  key: string;
+  label: string;
+  values: string[];
+  differs: boolean;
+  best_indices: number[];
+}
+
+export function buildComparisonMatrix(items: ComponentItem[], city: CityPublic) {
+  if (!items.length) return { items: [], rows: [] };
+  const effs = items.map((it) => computePerformancePerRub(it));
+  const delivs = items.map((it) => estimateSingleItemDelivery(it.category, it.specs, city));
+
+  const rows: ComparisonRow[] = [];
+
+  // 1. Price row
+  const prices = items.map((it) => it.price);
+  const minP = Math.min(...prices);
+  rows.push({
+    key: '_price',
+    label: 'Лучшая цена в РФ',
+    values: prices.map((p) => `${p.toLocaleString('ru-RU')} ₽`),
+    differs: new Set(prices).size > 1,
+    best_indices: prices.length > 1 ? prices.map((p, i) => (p === minP ? i : -1)).filter((i) => i >= 0) : [],
+  });
+
+  // 2. Delivery + Total row
+  const totals = items.map((it, i) => it.price + delivs[i].cost);
+  const minT = Math.min(...totals);
+  rows.push({
+    key: '_total_delivery',
+    label: `С доставкой (${city.name})`,
+    values: totals.map((t, i) => (delivs[i].pickup_free ? `${t.toLocaleString('ru-RU')} ₽ (самовывоз)` : `${t.toLocaleString('ru-RU')} ₽ (+${delivs[i].cost} ₽)`)),
+    differs: new Set(totals).size > 1,
+    best_indices: totals.length > 1 ? totals.map((t, i) => (t === minT ? i : -1)).filter((i) => i >= 0) : [],
+  });
+
+  // 3. Value-for-money efficiency row
+  const valIdxs = effs.map((e) => e.value_index);
+  const maxVal = Math.max(...valIdxs);
+  rows.push({
+    key: '_value',
+    label: 'Цена / мощность',
+    values: effs.map((e) => e.metric_label),
+    differs: new Set(effs.map((e) => e.metric_label)).size > 1,
+    best_indices: valIdxs.length > 1 ? valIdxs.map((v, i) => (v === maxVal ? i : -1)).filter((i) => i >= 0) : [],
+  });
+
+  // 4. Overall index row
+  const scs = effs.map((e) => e.score);
+  const maxSc = Math.max(...scs);
+  rows.push({
+    key: '_score',
+    label: 'Индекс возможностей',
+    values: scs.map((s) => `${s} / 100`),
+    differs: new Set(scs).size > 1,
+    best_indices: scs.length > 1 ? scs.map((s, i) => (s === maxSc ? i : -1)).filter((i) => i >= 0) : [],
+  });
+
+  // 5. Brand & Stores count
+  rows.push({
+    key: '_brand',
+    label: 'Бренд',
+    values: items.map((it) => it.brand),
+    differs: new Set(items.map((it) => it.brand)).size > 1,
+    best_indices: [],
+  });
+
+  // 6. All normalized specs union
+  const allSpecKeys = new Set<string>();
+  for (const it of items) {
+    for (const k of Object.keys(it.specs || {})) {
+      if (SPEC_LABELS[k]) allSpecKeys.add(k);
+    }
+  }
+
+  for (const k of allSpecKeys) {
+    const meta = SPEC_LABELS[k];
+    const rawVals = items.map((it) => it.specs?.[k]);
+    const formatted = rawVals.map((v) => {
+      if (v === undefined || v === null || v === '') return '—';
+      if (typeof v === 'boolean') return v ? 'Да' : 'Нет';
+      if (Array.isArray(v)) return v.join(', ');
+      return `${v}${meta.unit || ''}`;
+    });
+    const differs = new Set(formatted).size > 1;
+    let bestIndices: number[] = [];
+    if (differs && meta.higherBetter !== undefined) {
+      const nums = rawVals.map((v) => (typeof v === 'number' && Number.isFinite(v) ? v : null));
+      const valid = nums.filter((n): n is number => n !== null);
+      if (valid.length >= 2) {
+        const target = meta.higherBetter ? Math.max(...valid) : Math.min(...valid);
+        bestIndices = nums.map((n, i) => (n === target ? i : -1)).filter((i) => i >= 0);
+      }
+    } else if (differs && rawVals.every((v) => typeof v === 'boolean')) {
+      bestIndices = rawVals.map((v, i) => (v === true ? i : -1)).filter((i) => i >= 0);
+    }
+    rows.push({ key: k, label: meta.label, values: formatted, differs, best_indices: bestIndices });
+  }
+
+  return {
+    items: items.map((it, i) => ({ ...it, efficiency: effs[i], delivery_est: delivs[i] })),
+    rows,
+  };
+}

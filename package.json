@@ -1,0 +1,22 @@
+{
+  "name": "konfig-search",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "cf-typegen": "wrangler types",
+    "typecheck": "tsc --noEmit",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "vitest run",
+    "db:migrate:local": "wrangler d1 migrations apply konfig-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply konfig-db --remote",
+    "catalog:refresh": "python scripts/build_live_catalog.py && python scripts/generate_d1_seed.py"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.8.2",
+    "vitest": "^4.1.0",
+    "wrangler": "^4.169.1"
+  }
+}

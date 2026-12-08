@@ -1,0 +1,12 @@
+.env
+.env.*
+__pycache__/
+*.pyc
+data/*.sqlite3
+data/v4_sync_batches/
+data/extended_catalog.json
+node_modules/
+.wrangler/
+.pytest_cache/
+dist/
+*.log

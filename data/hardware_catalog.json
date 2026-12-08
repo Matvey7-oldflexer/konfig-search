@@ -1,0 +1,4862 @@
+{
+  "metadata": {
+    "version": "2026.12-live",
+    "currency": "RUB",
+    "stores": [
+      {
+        "id": "compday",
+        "name": "CompDay",
+        "domain": "compday.ru",
+        "delivery": "Доставка по всей РФ (СДЭК / Boxberry / ТК), склад Москва",
+        "live_supported": true
+      },
+      {
+        "id": "regard",
+        "name": "Регард",
+        "domain": "regard.ru",
+        "delivery": "Доставка по всей РФ (СДЭК / Почта / ПВЗ), профильный склад с 1992 года",
+        "live_supported": true
+      },
+      {
+        "id": "28bit",
+        "name": "28bit",
+        "domain": "28bit.ru",
+        "delivery": "Доставка по всей РФ, профильный магазин комплектующих",
+        "live_supported": true
+      },
+      {
+        "id": "oldi",
+        "name": "ОЛДИ",
+        "domain": "oldi.ru",
+        "delivery": "Доставка по всей РФ и пункты выдачи, на рынке с 1992 года",
+        "live_supported": true
+      }
+    ],
+    "cities": [
+      {
+        "id": "kamensk",
+        "name": "Каменск-Уральский",
+        "delivery_note": "Доставка проверенных российских магазинов (Регард, CompDay, 28bit, ОЛДИ) в ПВЗ СДЭК/Яндекс за 2–4 дня."
+      },
+      {
+        "id": "ekb",
+        "name": "Екатеринбург",
+        "delivery_note": "Доставка в ПВЗ и курьером за 1–3 дня + сравнение с локальными сетями."
+      },
+      {
+        "id": "msk",
+        "name": "Москва и МО",
+        "delivery_note": "Самовывоз со складов Регард, CompDay, 28bit и ОЛДИ в день заказа или курьером."
+      },
+      {
+        "id": "spb",
+        "name": "Санкт-Петербург",
+        "delivery_note": "Доставка со складов в ПВЗ и курьером за 1–2 дня."
+      },
+      {
+        "id": "nsk",
+        "name": "Новосибирск",
+        "delivery_note": "Доставка в ПВЗ по всей РФ за 3–5 дней."
+      },
+      {
+        "id": "kzn",
+        "name": "Казань",
+        "delivery_note": "Доставка в ПВЗ и курьером за 2–3 дня."
+      }
+    ]
+  },
+  "components": [
+    {
+      "id": "cpu_celeron_g5905",
+      "category": "cpu",
+      "name": "Intel Celeron G5905 / G6900",
+      "brand": "Intel",
+      "mpn": "CM8070104292115",
+      "tier": 1,
+      "is_trap": true,
+      "match_rules": {
+        "all": [
+          "celeron"
+        ],
+        "any": [
+          "g5905",
+          "g6900"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк",
+          "пэвм"
+        ],
+        "min_price": 2000,
+        "max_price": 12000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 2,
+        "threads": 2,
+        "tdp": 46,
+        "pl2_tdp": 55,
+        "required_vrm_tier": 1,
+        "pcie_gen": 4,
+        "has_igpu": true,
+        "igpu_score": 16,
+        "mem_bw_score": 45
+      },
+      "benchmarks": {
+        "gaming_ipc": 22,
+        "multicore": 12
+      }
+    },
+    {
+      "id": "cpu_i3_12100f",
+      "category": "cpu",
+      "name": "Intel Core i3-12100F",
+      "brand": "Intel",
+      "mpn": "CM8071504651013",
+      "tier": 1,
+      "match_rules": {
+        "all": [
+          "12100f"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 4500,
+        "max_price": 16000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 4,
+        "threads": 8,
+        "tdp": 58,
+        "pl2_tdp": 89,
+        "required_vrm_tier": 1,
+        "pcie_gen": 4,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 60
+      },
+      "benchmarks": {
+        "gaming_ipc": 50,
+        "multicore": 34
+      }
+    },
+    {
+      "id": "cpu_r5_5500",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 5500",
+      "brand": "AMD",
+      "mpn": "100-000000457",
+      "tier": 1,
+      "is_trap": true,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "5500"
+        ],
+        "exclude": [
+          "5500gt",
+          "5500u",
+          "5500h",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 5000,
+        "max_price": 16000
+      },
+      "specs": {
+        "socket": "AM4",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 76,
+        "required_vrm_tier": 1,
+        "pcie_gen": 3,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 55
+      },
+      "benchmarks": {
+        "gaming_ipc": 49,
+        "multicore": 46
+      }
+    },
+    {
+      "id": "cpu_r5_5600",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 5600",
+      "brand": "AMD",
+      "mpn": "100-000000927",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "5600"
+        ],
+        "exclude": [
+          "5600g",
+          "5600gt",
+          "5600x",
+          "5600xt",
+          "5600h",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 6000,
+        "max_price": 20000
+      },
+      "specs": {
+        "socket": "AM4",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 76,
+        "required_vrm_tier": 1,
+        "pcie_gen": 4,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 62
+      },
+      "benchmarks": {
+        "gaming_ipc": 62,
+        "multicore": 52
+      }
+    },
+    {
+      "id": "cpu_r5_5600g",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 5600G / 5600GT (Vega 7)",
+      "brand": "AMD",
+      "mpn": "100-000000252",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "ryzen"
+        ],
+        "any": [
+          "5600g",
+          "5600gt"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 7500,
+        "max_price": 25000
+      },
+      "specs": {
+        "socket": "AM4",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 1,
+        "pcie_gen": 3,
+        "has_igpu": true,
+        "igpu_score": 38,
+        "mem_bw_score": 58
+      },
+      "benchmarks": {
+        "gaming_ipc": 50,
+        "multicore": 49
+      }
+    },
+    {
+      "id": "cpu_r7_5700x",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 5700X",
+      "brand": "AMD",
+      "mpn": "100-000000926",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "5700x"
+        ],
+        "exclude": [
+          "5700x3d",
+          "5700g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 8500,
+        "max_price": 26000
+      },
+      "specs": {
+        "socket": "AM4",
+        "cores": 8,
+        "threads": 16,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 2,
+        "pcie_gen": 4,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 66
+      },
+      "benchmarks": {
+        "gaming_ipc": 67,
+        "multicore": 66
+      }
+    },
+    {
+      "id": "cpu_i5_12400f",
+      "category": "cpu",
+      "name": "Intel Core i5-12400F",
+      "brand": "Intel",
+      "mpn": "CM8071504555318",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "12400f"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 7000,
+        "max_price": 20000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 117,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 68
+      },
+      "benchmarks": {
+        "gaming_ipc": 64,
+        "multicore": 54
+      }
+    },
+    {
+      "id": "cpu_i5_13400f",
+      "category": "cpu",
+      "name": "Intel Core i5-13400F",
+      "brand": "Intel",
+      "mpn": "CM8071505093005",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "13400f"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 9000,
+        "max_price": 24000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 10,
+        "threads": 16,
+        "tdp": 65,
+        "pl2_tdp": 148,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 74
+      },
+      "benchmarks": {
+        "gaming_ipc": 71,
+        "multicore": 67
+      }
+    },
+    {
+      "id": "cpu_i5_14400f",
+      "category": "cpu",
+      "name": "Intel Core i5-14400F",
+      "brand": "Intel",
+      "mpn": "CM8071504821113",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "14400f"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 9000,
+        "max_price": 25000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 10,
+        "threads": 16,
+        "tdp": 65,
+        "pl2_tdp": 148,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 76
+      },
+      "benchmarks": {
+        "gaming_ipc": 74,
+        "multicore": 70
+      }
+    },
+    {
+      "id": "cpu_i5_14600kf",
+      "category": "cpu",
+      "name": "Intel Core i5-14600KF",
+      "brand": "Intel",
+      "mpn": "CM8071504821015",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "14600kf"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 13000,
+        "max_price": 35000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 14,
+        "threads": 20,
+        "tdp": 125,
+        "pl2_tdp": 181,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 86
+      },
+      "benchmarks": {
+        "gaming_ipc": 84,
+        "multicore": 84
+      }
+    },
+    {
+      "id": "cpu_r5_7500f",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 7500F",
+      "brand": "AMD",
+      "mpn": "100-000000597",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "7500f"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 8000,
+        "max_price": 24000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 82
+      },
+      "benchmarks": {
+        "gaming_ipc": 78,
+        "multicore": 64
+      }
+    },
+    {
+      "id": "cpu_r5_8600g",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 8600G (Radeon 760M)",
+      "brand": "AMD",
+      "mpn": "100-000001237",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "8600g"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 10000,
+        "max_price": 28000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 2,
+        "pcie_gen": 4,
+        "has_igpu": true,
+        "igpu_score": 56,
+        "mem_bw_score": 80
+      },
+      "benchmarks": {
+        "gaming_ipc": 68,
+        "multicore": 63
+      }
+    },
+    {
+      "id": "cpu_r5_7600",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 7600 / 7600X",
+      "brand": "AMD",
+      "mpn": "100-000001015",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ryzen"
+        ],
+        "any": [
+          "7600x",
+          "7600 "
+        ],
+        "exclude": [
+          "7600x3d",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 10000,
+        "max_price": 28000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 105,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 32,
+        "mem_bw_score": 84
+      },
+      "benchmarks": {
+        "gaming_ipc": 81,
+        "multicore": 67
+      }
+    },
+    {
+      "id": "cpu_r7_7700",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 7700",
+      "brand": "AMD",
+      "mpn": "100-000000592",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "7700"
+        ],
+        "exclude": [
+          "7700x",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 12000,
+        "max_price": 32000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 8,
+        "threads": 16,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 32,
+        "mem_bw_score": 88
+      },
+      "benchmarks": {
+        "gaming_ipc": 83,
+        "multicore": 78
+      }
+    },
+    {
+      "id": "cpu_r5_9600x",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 9600X",
+      "brand": "AMD",
+      "mpn": "100-000001405",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "9600x"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 12000,
+        "max_price": 35000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "tdp": 65,
+        "pl2_tdp": 88,
+        "required_vrm_tier": 2,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 32,
+        "mem_bw_score": 86
+      },
+      "benchmarks": {
+        "gaming_ipc": 85,
+        "multicore": 70
+      }
+    },
+    {
+      "id": "cpu_ultra5_245kf",
+      "category": "cpu",
+      "name": "Intel Core Ultra 5 245KF",
+      "brand": "Intel",
+      "mpn": "AT8076806415",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ultra",
+          "245k"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 12000,
+        "max_price": 35000
+      },
+      "specs": {
+        "socket": "LGA1851",
+        "cores": 14,
+        "threads": 14,
+        "tdp": 125,
+        "pl2_tdp": 159,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 88
+      },
+      "benchmarks": {
+        "gaming_ipc": 81,
+        "multicore": 84
+      }
+    },
+    {
+      "id": "cpu_r7_9700x",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 9700X",
+      "brand": "AMD",
+      "mpn": "100-000001404",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "9700x"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 16000,
+        "max_price": 45000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 8,
+        "threads": 16,
+        "tdp": 65,
+        "pl2_tdp": 105,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 34,
+        "mem_bw_score": 90
+      },
+      "benchmarks": {
+        "gaming_ipc": 88,
+        "multicore": 84
+      }
+    },
+    {
+      "id": "cpu_ultra7_265k",
+      "category": "cpu",
+      "name": "Intel Core Ultra 7 265KF / 265K",
+      "brand": "Intel",
+      "mpn": "AT8076806419",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ultra",
+          "265k"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 18000,
+        "max_price": 50000
+      },
+      "specs": {
+        "socket": "LGA1851",
+        "cores": 20,
+        "threads": 20,
+        "tdp": 125,
+        "pl2_tdp": 210,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": false,
+        "igpu_score": 0,
+        "mem_bw_score": 92
+      },
+      "benchmarks": {
+        "gaming_ipc": 85,
+        "multicore": 94
+      }
+    },
+    {
+      "id": "cpu_r7_7800x3d",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 7800X3D",
+      "brand": "AMD",
+      "mpn": "100-000000910",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "7800x3d"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 20000,
+        "max_price": 55000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 8,
+        "threads": 16,
+        "tdp": 120,
+        "pl2_tdp": 120,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 32,
+        "mem_bw_score": 90
+      },
+      "benchmarks": {
+        "gaming_ipc": 95,
+        "multicore": 77
+      }
+    },
+    {
+      "id": "cpu_r7_9800x3d",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 9800X3D",
+      "brand": "AMD",
+      "mpn": "100-000001084",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "9800x3d"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 28000,
+        "max_price": 65000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 8,
+        "threads": 16,
+        "tdp": 120,
+        "pl2_tdp": 140,
+        "required_vrm_tier": 3,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 34,
+        "mem_bw_score": 94
+      },
+      "benchmarks": {
+        "gaming_ipc": 100,
+        "multicore": 84
+      }
+    },
+    {
+      "id": "cpu_r9_9950x",
+      "category": "cpu",
+      "name": "AMD Ryzen 9 9950X",
+      "brand": "AMD",
+      "mpn": "100-000001277",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "ryzen",
+          "9950x"
+        ],
+        "exclude": [
+          "9950x3d",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 32000,
+        "max_price": 80000
+      },
+      "specs": {
+        "socket": "AM5",
+        "cores": 16,
+        "threads": 32,
+        "tdp": 170,
+        "pl2_tdp": 200,
+        "required_vrm_tier": 4,
+        "pcie_gen": 5,
+        "has_igpu": true,
+        "igpu_score": 34,
+        "mem_bw_score": 96
+      },
+      "benchmarks": {
+        "gaming_ipc": 90,
+        "multicore": 100
+      }
+    },
+    {
+      "id": "gpu_rtx_3050_8g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 3050 8GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX3050-8G",
+      "tier": 1,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "3050"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "6gb",
+          "6g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 18000,
+        "max_price": 50000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 8,
+        "mem_bw_gbs": 224,
+        "tdp": 130,
+        "length_mm": 215,
+        "pcie_gen": 4,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 38,
+        "gaming_1440p": 29,
+        "gaming_4k": 17,
+        "rt_score": 28,
+        "ai_tflops": 28,
+        "render_score": 34
+      }
+    },
+    {
+      "id": "gpu_rtx_3060_12g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 3060 12GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX3060-12G",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "3060"
+        ],
+        "any": [
+          "12gb",
+          "12g",
+          "12 гб"
+        ],
+        "exclude": [
+          "ti",
+          "8gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 26000,
+        "max_price": 75000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 12,
+        "mem_bw_gbs": 360,
+        "tdp": 170,
+        "length_mm": 245,
+        "pcie_gen": 4,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 49,
+        "gaming_1440p": 40,
+        "gaming_4k": 25,
+        "rt_score": 38,
+        "ai_tflops": 38,
+        "render_score": 44
+      }
+    },
+    {
+      "id": "gpu_rx_7600_8g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 7600 8GB",
+      "brand": "AMD",
+      "mpn": "RX7600-8G",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "rx",
+          "7600"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "xt",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 25000,
+        "max_price": 75000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 8,
+        "mem_bw_gbs": 288,
+        "tdp": 165,
+        "length_mm": 245,
+        "pcie_gen": 4,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 55,
+        "gaming_1440p": 42,
+        "gaming_4k": 24,
+        "rt_score": 28,
+        "ai_tflops": 30,
+        "render_score": 34
+      }
+    },
+    {
+      "id": "gpu_rtx_4060_8g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 4060 8GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX4060-8G",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "4060"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "ti",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 30000,
+        "max_price": 85000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 8,
+        "mem_bw_gbs": 272,
+        "tdp": 115,
+        "length_mm": 250,
+        "pcie_gen": 4,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 58,
+        "gaming_1440p": 45,
+        "gaming_4k": 27,
+        "rt_score": 48,
+        "ai_tflops": 42,
+        "render_score": 48
+      }
+    },
+    {
+      "id": "gpu_rx_9060_8g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9060 8GB",
+      "brand": "AMD",
+      "mpn": "RX9060-8G",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "rx",
+          "9060"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "xt",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 32000,
+        "max_price": 85000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 8,
+        "mem_bw_gbs": 288,
+        "tdp": 135,
+        "length_mm": 240,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 61,
+        "gaming_1440p": 48,
+        "gaming_4k": 29,
+        "rt_score": 44,
+        "ai_tflops": 38,
+        "render_score": 42
+      }
+    },
+    {
+      "id": "gpu_rtx_5060_8g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5060 8GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5060-8G",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5060"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "ti",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 40000,
+        "max_price": 95000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 8,
+        "mem_bw_gbs": 448,
+        "tdp": 145,
+        "length_mm": 245,
+        "pcie_gen": 5,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 67,
+        "gaming_1440p": 54,
+        "gaming_4k": 34,
+        "rt_score": 58,
+        "ai_tflops": 56,
+        "render_score": 60
+      }
+    },
+    {
+      "id": "gpu_rx_9060_xt_8g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9060 XT 8GB",
+      "brand": "AMD",
+      "mpn": "RX9060XT-8G",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "rx",
+          "9060",
+          "xt"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "16gb",
+          "16g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 45000,
+        "max_price": 100000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 8,
+        "mem_bw_gbs": 320,
+        "tdp": 160,
+        "length_mm": 240,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 70,
+        "gaming_1440p": 57,
+        "gaming_4k": 36,
+        "rt_score": 52,
+        "ai_tflops": 48,
+        "render_score": 50
+      }
+    },
+    {
+      "id": "gpu_rtx_5060_ti_8g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5060 Ti 8GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5060TI-8G",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5060",
+          "ti"
+        ],
+        "any": [
+          "8gb",
+          "8g",
+          "8 гб"
+        ],
+        "exclude": [
+          "16gb",
+          "16g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 55000,
+        "max_price": 115000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 8,
+        "mem_bw_gbs": 448,
+        "tdp": 180,
+        "length_mm": 250,
+        "pcie_gen": 5,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 73,
+        "gaming_1440p": 61,
+        "gaming_4k": 39,
+        "rt_score": 63,
+        "ai_tflops": 62,
+        "render_score": 64
+      }
+    },
+    {
+      "id": "gpu_rx_9070_gre_12g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9070 GRE 12GB",
+      "brand": "AMD",
+      "mpn": "RX9070GRE-12G",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "rx",
+          "9070",
+          "gre"
+        ],
+        "any": [
+          "12gb",
+          "12g",
+          "12 гб"
+        ],
+        "exclude": [
+          "xt",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 60000,
+        "max_price": 140000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 12,
+        "mem_bw_gbs": 432,
+        "tdp": 220,
+        "length_mm": 280,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 79,
+        "gaming_1440p": 74,
+        "gaming_4k": 55,
+        "rt_score": 62,
+        "ai_tflops": 58,
+        "render_score": 58
+      }
+    },
+    {
+      "id": "gpu_rx_9060_xt_16g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9060 XT 16GB",
+      "brand": "AMD",
+      "mpn": "RX9060XT-16G",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "rx",
+          "9060",
+          "xt"
+        ],
+        "any": [
+          "16gb",
+          "16g",
+          "16 гб"
+        ],
+        "exclude": [
+          "8gb",
+          "8g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 65000,
+        "max_price": 135000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 16,
+        "mem_bw_gbs": 320,
+        "tdp": 160,
+        "length_mm": 250,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 72,
+        "gaming_1440p": 65,
+        "gaming_4k": 45,
+        "rt_score": 56,
+        "ai_tflops": 54,
+        "render_score": 55
+      }
+    },
+    {
+      "id": "gpu_rtx_5060ti_16g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5060 Ti 16GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5060TI-16G",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5060",
+          "ti"
+        ],
+        "any": [
+          "16gb",
+          "16g",
+          "16 гб"
+        ],
+        "exclude": [
+          "8gb",
+          "8g",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 75000,
+        "max_price": 165000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 16,
+        "mem_bw_gbs": 448,
+        "tdp": 180,
+        "length_mm": 255,
+        "pcie_gen": 5,
+        "pcie_lanes": 8,
+        "needs_12vhpwr": false,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 75,
+        "gaming_1440p": 67,
+        "gaming_4k": 47,
+        "rt_score": 66,
+        "ai_tflops": 66,
+        "render_score": 68
+      }
+    },
+    {
+      "id": "gpu_rtx_5070",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5070 12GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5070-12G",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5070"
+        ],
+        "any": [
+          "12gb",
+          "12g",
+          "12 гб"
+        ],
+        "exclude": [
+          "ti",
+          "16gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 95000,
+        "max_price": 210000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 12,
+        "mem_bw_gbs": 672,
+        "tdp": 250,
+        "length_mm": 290,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": true,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 85,
+        "gaming_1440p": 81,
+        "gaming_4k": 65,
+        "rt_score": 80,
+        "ai_tflops": 76,
+        "render_score": 79
+      }
+    },
+    {
+      "id": "gpu_rx_9070_xt",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9070 XT 16GB",
+      "brand": "AMD",
+      "mpn": "RX9070XT-16G",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "rx",
+          "9070",
+          "xt"
+        ],
+        "any": [
+          "16gb",
+          "16g",
+          "16 гб"
+        ],
+        "exclude": [
+          "gre",
+          "12gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 110000,
+        "max_price": 240000
+      },
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 16,
+        "mem_bw_gbs": 640,
+        "tdp": 304,
+        "length_mm": 325,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": false,
+        "has_cuda": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 90,
+        "gaming_1440p": 88,
+        "gaming_4k": 76,
+        "rt_score": 76,
+        "ai_tflops": 72,
+        "render_score": 70
+      }
+    },
+    {
+      "id": "gpu_rtx_5070_ti",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5070 Ti 16GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5070TI-16G",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5070",
+          "ti"
+        ],
+        "any": [
+          "16gb",
+          "16g",
+          "16 гб"
+        ],
+        "exclude": [
+          "12gb",
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 140000,
+        "max_price": 280000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 16,
+        "mem_bw_gbs": 896,
+        "tdp": 300,
+        "length_mm": 315,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": true,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 93,
+        "gaming_1440p": 92,
+        "gaming_4k": 83,
+        "rt_score": 89,
+        "ai_tflops": 86,
+        "render_score": 90
+      }
+    },
+    {
+      "id": "gpu_rtx_5080",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5080 16GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5080-16G",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5080"
+        ],
+        "any": [
+          "16gb",
+          "16g",
+          "16 гб"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 170000,
+        "max_price": 340000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 16,
+        "mem_bw_gbs": 960,
+        "tdp": 360,
+        "length_mm": 335,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": true,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 96,
+        "gaming_1440p": 96,
+        "gaming_4k": 91,
+        "rt_score": 94,
+        "ai_tflops": 92,
+        "render_score": 94
+      }
+    },
+    {
+      "id": "gpu_rtx_5090",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5090 32GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5090-32G",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "rtx",
+          "5090"
+        ],
+        "any": [
+          "32gb",
+          "32g",
+          "32 гб"
+        ],
+        "exclude": [
+          "ноутбук",
+          "пк ",
+          "пэвм",
+          "компьютер"
+        ],
+        "min_price": 400000,
+        "max_price": 900000
+      },
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 32,
+        "mem_bw_gbs": 1792,
+        "tdp": 575,
+        "length_mm": 340,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "needs_12vhpwr": true,
+        "has_cuda": true
+      },
+      "benchmarks": {
+        "gaming_1080p": 100,
+        "gaming_1440p": 100,
+        "gaming_4k": 100,
+        "rt_score": 100,
+        "ai_tflops": 100,
+        "render_score": 100
+      }
+    },
+    {
+      "id": "mobo_a520m",
+      "category": "mobo",
+      "name": "Материнская плата A520M (AM4, DDR4)",
+      "brand": "ASRock / Gigabyte",
+      "mpn": "AM4-A520M",
+      "tier": 1,
+      "match_rules": {
+        "all": [
+          "a520m"
+        ],
+        "any": [
+          "asrock",
+          "gigabyte",
+          "msi",
+          "asus"
+        ],
+        "exclude": [
+          "wifi"
+        ],
+        "min_price": 3500,
+        "max_price": 12000
+      },
+      "specs": {
+        "socket": "AM4",
+        "chipset": "A520",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 2,
+        "max_ram_gb": 64,
+        "vrm_tier": 1,
+        "pcie_gen": 3,
+        "m2_slots": 1,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 54
+      }
+    },
+    {
+      "id": "mobo_b550m",
+      "category": "mobo",
+      "name": "Материнская плата B550M (AM4, PCIe 4.0)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "AM4-B550M",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "b550m"
+        ],
+        "any": [
+          "gigabyte",
+          "msi",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "wifi"
+        ],
+        "min_price": 5500,
+        "max_price": 16000
+      },
+      "specs": {
+        "socket": "AM4",
+        "chipset": "B550",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 4,
+        "max_ram_gb": 128,
+        "vrm_tier": 2,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 74
+      }
+    },
+    {
+      "id": "mobo_b550_wifi",
+      "category": "mobo",
+      "name": "Материнская плата B550 Wi-Fi (AM4, PCIe 4.0)",
+      "brand": "MSI / ASUS / Gigabyte",
+      "mpn": "AM4-B550-WIFI",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "b550",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "asus",
+          "gigabyte",
+          "asrock"
+        ],
+        "exclude": [],
+        "min_price": 8000,
+        "max_price": 22000
+      },
+      "specs": {
+        "socket": "AM4",
+        "chipset": "B550",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 4,
+        "max_ram_gb": 128,
+        "vrm_tier": 3,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 82
+      }
+    },
+    {
+      "id": "mobo_h610m_ddr4",
+      "category": "mobo",
+      "name": "Материнская плата H610M DDR4 (LGA1700)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "LGA1700-H610M",
+      "tier": 1,
+      "match_rules": {
+        "all": [
+          "h610m"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "ddr5",
+          "d5",
+          "wifi"
+        ],
+        "min_price": 3500,
+        "max_price": 11000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "chipset": "H610",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 2,
+        "max_ram_gb": 64,
+        "vrm_tier": 1,
+        "pcie_gen": 4,
+        "m2_slots": 1,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 55
+      }
+    },
+    {
+      "id": "mobo_b760m_ddr4",
+      "category": "mobo",
+      "name": "Материнская плата B760M DDR4 (LGA1700)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "LGA1700-B760M-D4",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "b760m",
+          "ddr4"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "ddr5",
+          "wifi"
+        ],
+        "min_price": 6000,
+        "max_price": 17000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "chipset": "B760",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 4,
+        "max_ram_gb": 128,
+        "vrm_tier": 2,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 74
+      }
+    },
+    {
+      "id": "mobo_b760m_wifi_ddr4",
+      "category": "mobo",
+      "name": "Материнская плата B760M Wi-Fi DDR4 (LGA1700)",
+      "brand": "MSI / ASUS / Gigabyte",
+      "mpn": "LGA1700-B760M-WIFI-D4",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "b760",
+          "ddr4",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "ddr5"
+        ],
+        "min_price": 9000,
+        "max_price": 22000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "chipset": "B760",
+        "form_factor": "mATX",
+        "ram_type": "DDR4",
+        "ram_slots": 4,
+        "max_ram_gb": 128,
+        "vrm_tier": 3,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 84
+      }
+    },
+    {
+      "id": "mobo_b760_ddr5",
+      "category": "mobo",
+      "name": "Материнская плата B760 DDR5 (LGA1700)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "LGA1700-B760-D5",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "b760"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "ddr4",
+          "d4"
+        ],
+        "min_price": 8000,
+        "max_price": 22000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "chipset": "B760",
+        "form_factor": "mATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 192,
+        "vrm_tier": 3,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 82
+      }
+    },
+    {
+      "id": "mobo_z790_wifi_ddr5",
+      "category": "mobo",
+      "name": "Материнская плата Z790 Wi-Fi DDR5 (LGA1700)",
+      "brand": "MSI / ASUS / Gigabyte",
+      "mpn": "LGA1700-Z790-WIFI",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "z790",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "asus",
+          "gigabyte",
+          "asrock"
+        ],
+        "exclude": [
+          "ddr4",
+          "d4"
+        ],
+        "min_price": 11000,
+        "max_price": 35000
+      },
+      "specs": {
+        "socket": "LGA1700",
+        "chipset": "Z790",
+        "form_factor": "ATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 192,
+        "vrm_tier": 4,
+        "pcie_gen": 5,
+        "m2_slots": 4,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 94
+      }
+    },
+    {
+      "id": "mobo_a620m",
+      "category": "mobo",
+      "name": "Материнская плата A620M (AM5, DDR5)",
+      "brand": "ASUS / MSI / Gigabyte",
+      "mpn": "AM5-A620M",
+      "tier": 1,
+      "match_rules": {
+        "all": [
+          "a620m"
+        ],
+        "any": [
+          "asus",
+          "msi",
+          "gigabyte",
+          "asrock"
+        ],
+        "exclude": [
+          "wifi"
+        ],
+        "min_price": 6000,
+        "max_price": 15000
+      },
+      "specs": {
+        "socket": "AM5",
+        "chipset": "A620",
+        "form_factor": "mATX",
+        "ram_type": "DDR5",
+        "ram_slots": 2,
+        "max_ram_gb": 96,
+        "vrm_tier": 1,
+        "pcie_gen": 4,
+        "m2_slots": 1,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 58
+      }
+    },
+    {
+      "id": "mobo_b650m",
+      "category": "mobo",
+      "name": "Материнская плата B650M (AM5, DDR5)",
+      "brand": "MSI / Gigabyte / ASRock",
+      "mpn": "AM5-B650M",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "b650m"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "wifi",
+          "project zero"
+        ],
+        "min_price": 7000,
+        "max_price": 19000
+      },
+      "specs": {
+        "socket": "AM5",
+        "chipset": "B650",
+        "form_factor": "mATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 192,
+        "vrm_tier": 2,
+        "pcie_gen": 4,
+        "m2_slots": 2,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 78
+      }
+    },
+    {
+      "id": "mobo_b850m_wifi",
+      "category": "mobo",
+      "name": "Материнская плата B850M Wi-Fi (AM5, PCIe 5.0)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "AM5-B850M-WIFI",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "b850m",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [],
+        "min_price": 11000,
+        "max_price": 26000
+      },
+      "specs": {
+        "socket": "AM5",
+        "chipset": "B850",
+        "form_factor": "mATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 192,
+        "vrm_tier": 3,
+        "pcie_gen": 5,
+        "m2_slots": 3,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 88
+      }
+    },
+    {
+      "id": "mobo_b850_atx_wifi",
+      "category": "mobo",
+      "name": "Материнская плата B850 ATX Wi-Fi (AM5, PCIe 5.0)",
+      "brand": "MSI / Gigabyte / ASUS",
+      "mpn": "AM5-B850-WIFI",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "b850",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "gigabyte",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [
+          "b850m",
+          "b850i"
+        ],
+        "min_price": 14000,
+        "max_price": 32000
+      },
+      "specs": {
+        "socket": "AM5",
+        "chipset": "B850",
+        "form_factor": "ATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 256,
+        "vrm_tier": 4,
+        "pcie_gen": 5,
+        "m2_slots": 3,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 93
+      }
+    },
+    {
+      "id": "mobo_x870_wifi",
+      "category": "mobo",
+      "name": "Материнская плата X870 ATX Wi-Fi (AM5, PCIe 5.0)",
+      "brand": "Gigabyte / MSI / ASUS",
+      "mpn": "AM5-X870-WIFI",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "x870",
+          "wifi"
+        ],
+        "any": [
+          "gigabyte",
+          "msi",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [],
+        "min_price": 17000,
+        "max_price": 45000
+      },
+      "specs": {
+        "socket": "AM5",
+        "chipset": "X870",
+        "form_factor": "ATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 256,
+        "vrm_tier": 4,
+        "pcie_gen": 5,
+        "m2_slots": 4,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 98
+      }
+    },
+    {
+      "id": "mobo_b860m",
+      "category": "mobo",
+      "name": "Материнская плата B860M (LGA1851, PCIe 5.0)",
+      "brand": "Gigabyte / MSI / ASUS",
+      "mpn": "LGA1851-B860M",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "b860m"
+        ],
+        "any": [
+          "gigabyte",
+          "msi",
+          "asus",
+          "asrock"
+        ],
+        "exclude": [],
+        "min_price": 9000,
+        "max_price": 24000
+      },
+      "specs": {
+        "socket": "LGA1851",
+        "chipset": "B860",
+        "form_factor": "mATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 256,
+        "vrm_tier": 3,
+        "pcie_gen": 5,
+        "m2_slots": 2,
+        "has_wifi": false
+      },
+      "benchmarks": {
+        "quality": 85
+      }
+    },
+    {
+      "id": "mobo_z890_wifi",
+      "category": "mobo",
+      "name": "Материнская плата Z890 ATX Wi-Fi (LGA1851, PCIe 5.0)",
+      "brand": "MSI / ASUS / Gigabyte",
+      "mpn": "LGA1851-Z890-WIFI",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "z890",
+          "wifi"
+        ],
+        "any": [
+          "msi",
+          "asus",
+          "gigabyte",
+          "asrock"
+        ],
+        "exclude": [],
+        "min_price": 16000,
+        "max_price": 42000
+      },
+      "specs": {
+        "socket": "LGA1851",
+        "chipset": "Z890",
+        "form_factor": "ATX",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "max_ram_gb": 256,
+        "vrm_tier": 4,
+        "pcie_gen": 5,
+        "m2_slots": 4,
+        "has_wifi": true
+      },
+      "benchmarks": {
+        "quality": 94
+      }
+    },
+    {
+      "id": "ram_ddr4_16_1stick_trap",
+      "category": "ram",
+      "name": "16 ГБ (1×16 ГБ) DDR4-3200 (одноканал)",
+      "brand": "Patriot / ADATA",
+      "mpn": "DDR4-1X16",
+      "tier": 1,
+      "is_trap": true,
+      "match_rules": {
+        "all": [
+          "ddr4"
+        ],
+        "any": [
+          "16gb",
+          "16гб"
+        ],
+        "exclude": [
+          "2x8",
+          "2х8",
+          "2x16",
+          "2х16",
+          "kit",
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "32gb",
+          "32 гб"
+        ],
+        "min_price": 4000,
+        "max_price": 22000
+      },
+      "specs": {
+        "ram_type": "DDR4",
+        "gb": 16,
+        "sticks": 1,
+        "mhz": 3200,
+        "cl": 22
+      },
+      "benchmarks": {
+        "speed_score": 40
+      }
+    },
+    {
+      "id": "ram_ddr4_16_2x8",
+      "category": "ram",
+      "name": "16 ГБ (2×8 ГБ) DDR4-3200 (двухканал)",
+      "brand": "Patriot / ADATA / Kingston",
+      "mpn": "DDR4-2X8",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "ddr4"
+        ],
+        "any": [
+          "2x8",
+          "2х8",
+          "2x8gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "2133",
+          "2400",
+          "2666",
+          "2400mhz",
+          "2666mhz",
+          "2133mhz"
+        ],
+        "min_price": 7000,
+        "max_price": 28000
+      },
+      "specs": {
+        "ram_type": "DDR4",
+        "gb": 16,
+        "sticks": 2,
+        "mhz": 3200,
+        "cl": 16
+      },
+      "benchmarks": {
+        "speed_score": 76
+      }
+    },
+    {
+      "id": "ram_ddr4_32_2x16",
+      "category": "ram",
+      "name": "32 ГБ (2×16 ГБ) DDR4-3200 (двухканал)",
+      "brand": "ADATA / Kingston / Netac / Patriot",
+      "mpn": "DDR4-2X16",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ddr4"
+        ],
+        "any": [
+          "2x16",
+          "2х16",
+          "2x16gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "2133",
+          "2400",
+          "2666",
+          "2400mhz",
+          "2666mhz",
+          "2133mhz"
+        ],
+        "min_price": 14000,
+        "max_price": 45000
+      },
+      "specs": {
+        "ram_type": "DDR4",
+        "gb": 32,
+        "sticks": 2,
+        "mhz": 3200,
+        "cl": 16
+      },
+      "benchmarks": {
+        "speed_score": 84
+      }
+    },
+    {
+      "id": "ram_ddr4_64_2x32",
+      "category": "ram",
+      "name": "64 ГБ (2×32 ГБ) DDR4-3200 (двухканал)",
+      "brand": "Patriot / Kingston / ADATA",
+      "mpn": "DDR4-2X32",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ddr4"
+        ],
+        "any": [
+          "2x32",
+          "2х32",
+          "2x32gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "2133",
+          "2400",
+          "2666",
+          "2400mhz",
+          "2666mhz",
+          "2133mhz"
+        ],
+        "min_price": 30000,
+        "max_price": 90000
+      },
+      "specs": {
+        "ram_type": "DDR4",
+        "gb": 64,
+        "sticks": 2,
+        "mhz": 3200,
+        "cl": 16
+      },
+      "benchmarks": {
+        "speed_score": 86
+      }
+    },
+    {
+      "id": "ram_ddr5_32_5600",
+      "category": "ram",
+      "name": "32 ГБ (2×16 ГБ) DDR5-5200/5600 (двухканал)",
+      "brand": "ADATA / Kingston / Patriot",
+      "mpn": "DDR5-2X16-5600",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "ddr5"
+        ],
+        "any": [
+          "2x16",
+          "2х16",
+          "2x16gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "6000mhz",
+          "6400mhz",
+          "6800mhz",
+          "7200mhz"
+        ],
+        "min_price": 25000,
+        "max_price": 85000
+      },
+      "specs": {
+        "ram_type": "DDR5",
+        "gb": 32,
+        "sticks": 2,
+        "mhz": 5600,
+        "cl": 36
+      },
+      "benchmarks": {
+        "speed_score": 90
+      }
+    },
+    {
+      "id": "ram_ddr5_32_6000",
+      "category": "ram",
+      "name": "32 ГБ (2×16 ГБ) DDR5-6000 CL30/36",
+      "brand": "Patriot / ADATA / Kingston",
+      "mpn": "DDR5-2X16-6000",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "ddr5",
+          "6000mhz"
+        ],
+        "any": [
+          "2x16",
+          "2х16",
+          "2x16gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg",
+          "64gb"
+        ],
+        "min_price": 28000,
+        "max_price": 95000
+      },
+      "specs": {
+        "ram_type": "DDR5",
+        "gb": 32,
+        "sticks": 2,
+        "mhz": 6000,
+        "cl": 30
+      },
+      "benchmarks": {
+        "speed_score": 97
+      }
+    },
+    {
+      "id": "ram_ddr5_64_6000",
+      "category": "ram",
+      "name": "64 ГБ (2×32 ГБ) DDR5-5600/6400",
+      "brand": "ADATA / Kingston / Patriot",
+      "mpn": "DDR5-2X32-6000",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "ddr5"
+        ],
+        "any": [
+          "2x32",
+          "2х32",
+          "2x32gb"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "reg"
+        ],
+        "min_price": 60000,
+        "max_price": 195000
+      },
+      "specs": {
+        "ram_type": "DDR5",
+        "gb": 64,
+        "sticks": 2,
+        "mhz": 6000,
+        "cl": 32
+      },
+      "benchmarks": {
+        "speed_score": 99
+      }
+    },
+    {
+      "id": "ssd_500_nvme",
+      "category": "ssd",
+      "name": "SSD 500–512 ГБ NVMe M.2",
+      "brand": "Kingston / ADATA / WD",
+      "mpn": "NVME-500G",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "m.2"
+        ],
+        "any": [
+          "500gb",
+          "512gb",
+          "500гб",
+          "512гб",
+          "500g",
+          "512g"
+        ],
+        "exclude": [
+          "2.5",
+          "sata",
+          "внешн",
+          "external",
+          "u.2",
+          "sl500"
+        ],
+        "min_price": 4500,
+        "max_price": 16000
+      },
+      "specs": {
+        "gb": 500,
+        "interface": "NVMe",
+        "pcie_gen": 4,
+        "has_dram": false,
+        "read_mbs": 3500,
+        "tbw": 180
+      },
+      "benchmarks": {
+        "ssd_score": 64,
+        "endurance": 64
+      }
+    },
+    {
+      "id": "ssd_1tb_nvme",
+      "category": "ssd",
+      "name": "SSD 1 ТБ NVMe M.2 PCIe 4.0",
+      "brand": "Kingston / ADATA / WD / Silicon Power",
+      "mpn": "NVME-1TB",
+      "tier": 3,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "nv3",
+          "legend",
+          "sn580",
+          "sn770",
+          "p3 plus",
+          "mp44",
+          "nm620",
+          "m.2"
+        ],
+        "exclude": [
+          "500gb",
+          "512gb",
+          "2tb",
+          "4tb",
+          "2000",
+          "2048",
+          "4000",
+          "2.5",
+          "sata",
+          "внешн",
+          "external",
+          "990 pro",
+          "kc3000",
+          "sn850",
+          "u.2",
+          "сервер",
+          "exegate"
+        ],
+        "min_price": 11000,
+        "max_price": 24000
+      },
+      "specs": {
+        "gb": 1000,
+        "interface": "NVMe",
+        "pcie_gen": 4,
+        "has_dram": false,
+        "read_mbs": 5000,
+        "tbw": 500
+      },
+      "benchmarks": {
+        "ssd_score": 82,
+        "endurance": 80
+      }
+    },
+    {
+      "id": "ssd_1tb_pro",
+      "category": "ssd",
+      "name": "SSD 1 ТБ NVMe PCIe 4.0 PRO (DRAM-кэш)",
+      "brand": "Samsung / Kingston / WD",
+      "mpn": "NVME-1TB-PRO",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "1tb"
+        ],
+        "any": [
+          "990 pro",
+          "kc3000",
+          "sn850x",
+          "fury renegade"
+        ],
+        "exclude": [
+          "500",
+          "512",
+          "2tb",
+          "4tb",
+          "2000",
+          "2048",
+          "4000",
+          "4096"
+        ],
+        "min_price": 15000,
+        "max_price": 38000
+      },
+      "specs": {
+        "gb": 1000,
+        "interface": "NVMe",
+        "pcie_gen": 4,
+        "has_dram": true,
+        "read_mbs": 7300,
+        "tbw": 800
+      },
+      "benchmarks": {
+        "ssd_score": 94,
+        "endurance": 95
+      }
+    },
+    {
+      "id": "ssd_2tb_nvme",
+      "category": "ssd",
+      "name": "SSD 2 ТБ NVMe M.2 PCIe 4.0",
+      "brand": "Kingston / ADATA / WD",
+      "mpn": "NVME-2TB",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "2tb"
+        ],
+        "any": [
+          "m.2",
+          "nvme",
+          "nv3",
+          "legend",
+          "sn580",
+          "sn770",
+          "p3",
+          "nm620",
+          "us75",
+          "pcie"
+        ],
+        "exclude": [
+          "2.5",
+          "sata",
+          "внешн",
+          "external",
+          "990 pro",
+          "kc3000",
+          "sn850",
+          "u.2",
+          "sl500"
+        ],
+        "min_price": 18000,
+        "max_price": 42000
+      },
+      "specs": {
+        "gb": 2000,
+        "interface": "NVMe",
+        "pcie_gen": 4,
+        "has_dram": false,
+        "read_mbs": 5500,
+        "tbw": 1000
+      },
+      "benchmarks": {
+        "ssd_score": 93,
+        "endurance": 88
+      }
+    },
+    {
+      "id": "ssd_2tb_pro",
+      "category": "ssd",
+      "name": "SSD 2 ТБ NVMe PCIe 4.0 PRO (DRAM-кэш)",
+      "brand": "Samsung / Kingston",
+      "mpn": "NVME-2TB-PRO",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "2tb"
+        ],
+        "any": [
+          "990 pro",
+          "kc3000",
+          "sn850x",
+          "fury renegade"
+        ],
+        "exclude": [
+          "1tb",
+          "500",
+          "512",
+          "1000",
+          "1024",
+          "4tb",
+          "4000",
+          "4096"
+        ],
+        "min_price": 28000,
+        "max_price": 65000
+      },
+      "specs": {
+        "gb": 2000,
+        "interface": "NVMe",
+        "pcie_gen": 4,
+        "has_dram": true,
+        "read_mbs": 7450,
+        "tbw": 1600
+      },
+      "benchmarks": {
+        "ssd_score": 99,
+        "endurance": 99
+      }
+    },
+    {
+      "id": "psu_junk_650w_trap",
+      "category": "psu",
+      "name": "ExeGate 650W (Без 80+, Tier F)",
+      "brand": "ExeGate",
+      "mpn": "EX-AAA650",
+      "tier": 1,
+      "is_trap": true,
+      "match_rules": {
+        "all": [
+          "exegate"
+        ],
+        "any": [
+          "650w",
+          "600w",
+          "aaa650",
+          "aaa600"
+        ],
+        "exclude": [],
+        "min_price": 800,
+        "max_price": 3200
+      },
+      "specs": {
+        "wattage": 650,
+        "psu_tier": 1,
+        "tier_label": "Tier F (Опасно)",
+        "efficiency": "No 80+",
+        "has_12vhpwr": false,
+        "pcie_8pin": 1,
+        "modular": false,
+        "length_mm": 140
+      },
+      "benchmarks": {
+        "reliability": 10
+      }
+    },
+    {
+      "id": "psu_pf550",
+      "category": "psu",
+      "name": "DeepCool PF500 / PF550 550W",
+      "brand": "DeepCool",
+      "mpn": "DEEPCOOL-PF550",
+      "tier": 2,
+      "match_rules": {
+        "all": [
+          "deepcool"
+        ],
+        "any": [
+          "pf500",
+          "pf550",
+          "pf600"
+        ],
+        "exclude": [],
+        "min_price": 2800,
+        "max_price": 6500
+      },
+      "specs": {
+        "wattage": 550,
+        "psu_tier": 2,
+        "tier_label": "Tier D (Базовый)",
+        "efficiency": "80+ White",
+        "has_12vhpwr": false,
+        "pcie_8pin": 2,
+        "modular": false,
+        "length_mm": 140
+      },
+      "benchmarks": {
+        "reliability": 58
+      }
+    },
+    {
+      "id": "psu_650w_tier_c",
+      "category": "psu",
+      "name": "Блок питания 650W 80+ (Chieftec / DeepCool)",
+      "brand": "DeepCool / Chieftec",
+      "mpn": "PSU-650-C",
+      "tier": 3,
+      "match_rules": {
+        "all": [
+          "650w"
+        ],
+        "any": [
+          "deepcool",
+          "gamerstorm",
+          "chieftec",
+          "cougar",
+          "1stplayer",
+          "msi"
+        ],
+        "exclude": [
+          "exegate",
+          "sfx",
+          "tfx"
+        ],
+        "min_price": 3500,
+        "max_price": 8500
+      },
+      "specs": {
+        "wattage": 650,
+        "psu_tier": 3,
+        "tier_label": "Tier C (Надёжный)",
+        "efficiency": "80+ Bronze",
+        "has_12vhpwr": false,
+        "pcie_8pin": 2,
+        "modular": false,
+        "length_mm": 140
+      },
+      "benchmarks": {
+        "reliability": 76
+      }
+    },
+    {
+      "id": "psu_750w_atx3_b",
+      "category": "psu",
+      "name": "Блок питания 750W ATX 3.0 PCIe5 (MSI MAG / Gigabyte)",
+      "brand": "MSI / Gigabyte / DeepCool",
+      "mpn": "PSU-750-B",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "750w"
+        ],
+        "any": [
+          "a750bn",
+          "a750gn",
+          "p750gm",
+          "pl750d",
+          "pq750g",
+          "pn750m"
+        ],
+        "exclude": [
+          "sfx"
+        ],
+        "min_price": 4500,
+        "max_price": 12000
+      },
+      "specs": {
+        "wattage": 750,
+        "psu_tier": 4,
+        "tier_label": "Tier B (ATX 3.0 12V-2x6)",
+        "efficiency": "80+ Bronze/Gold",
+        "has_12vhpwr": true,
+        "pcie_8pin": 3,
+        "modular": false,
+        "length_mm": 140
+      },
+      "benchmarks": {
+        "reliability": 86
+      }
+    },
+    {
+      "id": "psu_750w_gold_atx3",
+      "category": "psu",
+      "name": "Блок питания 750W 80+ Gold ATX 3.1 (GamerStorm / MSI)",
+      "brand": "GamerStorm / MSI / Seasonic",
+      "mpn": "PSU-750-GOLD",
+      "tier": 4,
+      "match_rules": {
+        "all": [
+          "750w"
+        ],
+        "any": [
+          "pq750g",
+          "pn750m",
+          "a750gl",
+          "core bc-750"
+        ],
+        "exclude": [
+          "sfx"
+        ],
+        "min_price": 6000,
+        "max_price": 15000
+      },
+      "specs": {
+        "wattage": 750,
+        "psu_tier": 4,
+        "tier_label": "Tier B+ (Gold ATX 3.1)",
+        "efficiency": "80+ Gold",
+        "has_12vhpwr": true,
+        "pcie_8pin": 3,
+        "modular": true,
+        "length_mm": 140
+      },
+      "benchmarks": {
+        "reliability": 91
+      }
+    },
+    {
+      "id": "psu_850w_gold_atx3",
+      "category": "psu",
+      "name": "Блок питания 850W 80+ Gold ATX 3.1 (GamerStorm / MSI)",
+      "brand": "GamerStorm / MSI / Super Flower",
+      "mpn": "PSU-850-GOLD",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "850w"
+        ],
+        "any": [
+          "pq850g",
+          "pn850m",
+          "a850gl",
+          "core bc-850",
+          "leadex",
+          "pure power 12"
+        ],
+        "exclude": [
+          "sfx"
+        ],
+        "min_price": 6000,
+        "max_price": 19000
+      },
+      "specs": {
+        "wattage": 850,
+        "psu_tier": 5,
+        "tier_label": "Tier A (Gold ATX 3.1)",
+        "efficiency": "80+ Gold",
+        "has_12vhpwr": true,
+        "pcie_8pin": 4,
+        "modular": true,
+        "length_mm": 150
+      },
+      "benchmarks": {
+        "reliability": 95
+      }
+    },
+    {
+      "id": "psu_1000w_gold_atx3",
+      "category": "psu",
+      "name": "Блок питания 1000W 80+ Gold ATX 3.1",
+      "brand": "GamerStorm / MSI / Super Flower / Seasonic",
+      "mpn": "PSU-1000-GOLD",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "1000w"
+        ],
+        "any": [
+          "pq1000g",
+          "pn1000m",
+          "a1000g",
+          "leadex",
+          "vertex",
+          "pure power",
+          "dark power",
+          "ngdp",
+          "gold"
+        ],
+        "exclude": [
+          "sfx",
+          "exegate"
+        ],
+        "min_price": 9000,
+        "max_price": 32000
+      },
+      "specs": {
+        "wattage": 1000,
+        "psu_tier": 5,
+        "tier_label": "Tier A+ (1000W Gold ATX 3.1)",
+        "efficiency": "80+ Gold",
+        "has_12vhpwr": true,
+        "pcie_8pin": 4,
+        "modular": true,
+        "length_mm": 150
+      },
+      "benchmarks": {
+        "reliability": 98
+      }
+    },
+    {
+      "id": "psu_1200w_gold_atx3",
+      "category": "psu",
+      "name": "Блок питания 1200W 80+ Gold ATX 3.1",
+      "brand": "DeepCool / Super Flower / Seasonic / MSI",
+      "mpn": "PSU-1200-GOLD",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "1200w"
+        ],
+        "any": [
+          "gold",
+          "platinum",
+          "leadex",
+          "vertex",
+          "px1200",
+          "pn1200",
+          "a1250",
+          "ngdp"
+        ],
+        "exclude": [
+          "sfx",
+          "exegate"
+        ],
+        "min_price": 12000,
+        "max_price": 45000
+      },
+      "specs": {
+        "wattage": 1200,
+        "psu_tier": 5,
+        "tier_label": "Tier A+ (1200W Флагман)",
+        "efficiency": "80+ Gold",
+        "has_12vhpwr": true,
+        "pcie_8pin": 4,
+        "modular": true,
+        "length_mm": 160
+      },
+      "benchmarks": {
+        "reliability": 100
+      }
+    },
+    {
+      "id": "cooler_box_trap",
+      "category": "cooler",
+      "name": "Базовый алюминиевый кулер 65W",
+      "brand": "DeepCool / ID-COOLING",
+      "mpn": "COOLER-65W-TRAP",
+      "tier": 1,
+      "is_trap": true,
+      "match_rules": {
+        "all": [
+          "кулер"
+        ],
+        "any": [
+          "alta 9",
+          "ck-11509",
+          "dk-01",
+          "ep-10",
+          "theta"
+        ],
+        "exclude": [
+          "термопаста",
+          "вентилятор",
+          "ssd",
+          "прокладка",
+          "40x120",
+          "ice"
+        ],
+        "min_price": 400,
+        "max_price": 1200
+      },
+      "specs": {
+        "tdp_rating": 65,
+        "height_mm": 55,
+        "radiator_mm": 0,
+        "noise_dba": 36,
+        "supported_sockets": [
+          "AM4",
+          "LGA1700"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 25
+      }
+    },
+    {
+      "id": "cooler_ag300",
+      "category": "cooler",
+      "name": "DeepCool AG300 / ID-COOLING SE-903/904-XT",
+      "brand": "DeepCool / ID-COOLING",
+      "mpn": "COOLER-150W",
+      "tier": 2,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "ag300",
+          "se-903",
+          "se-904",
+          "gammaxx 300",
+          "se-802",
+          "ak400"
+        ],
+        "exclude": [
+          "термопаста"
+        ],
+        "min_price": 900,
+        "max_price": 2800
+      },
+      "specs": {
+        "tdp_rating": 150,
+        "height_mm": 129,
+        "radiator_mm": 0,
+        "noise_dba": 30,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 66
+      }
+    },
+    {
+      "id": "cooler_ag400",
+      "category": "cooler",
+      "name": "DeepCool AG400 / ID-COOLING SE-224-XTS",
+      "brand": "DeepCool / ID-COOLING",
+      "mpn": "COOLER-220W",
+      "tier": 3,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "ag400",
+          "se-224-xts",
+          "se-214-xt"
+        ],
+        "exclude": [
+          "термопаста"
+        ],
+        "min_price": 1200,
+        "max_price": 3800
+      },
+      "specs": {
+        "tdp_rating": 220,
+        "height_mm": 151,
+        "radiator_mm": 0,
+        "noise_dba": 27,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 83
+      }
+    },
+    {
+      "id": "cooler_a620",
+      "category": "cooler",
+      "name": "ID-COOLING FROZN A620 PRO SE / DeepCool AG620",
+      "brand": "ID-COOLING / DeepCool",
+      "mpn": "COOLER-260W",
+      "tier": 4,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "frozn a620",
+          "ag620",
+          "ak620"
+        ],
+        "exclude": [
+          "термопаста"
+        ],
+        "min_price": 2500,
+        "max_price": 7500
+      },
+      "specs": {
+        "tdp_rating": 260,
+        "height_mm": 157,
+        "radiator_mm": 0,
+        "noise_dba": 25,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 93
+      }
+    },
+    {
+      "id": "cooler_phantom_spirit",
+      "category": "cooler",
+      "name": "Thermalright Phantom Spirit 120 / Peerless Assassin 120",
+      "brand": "Thermalright",
+      "mpn": "COOLER-TR-120",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "thermalright"
+        ],
+        "any": [
+          "phantom spirit 120",
+          "peerless assassin 120"
+        ],
+        "exclude": [
+          "термопаста"
+        ],
+        "min_price": 3200,
+        "max_price": 7500
+      },
+      "specs": {
+        "tdp_rating": 270,
+        "height_mm": 155,
+        "radiator_mm": 0,
+        "noise_dba": 24,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 96
+      }
+    },
+    {
+      "id": "cooler_aio_360",
+      "category": "cooler",
+      "name": "СЖО 360 мм (Arctic Liquid Freezer III / DeepCool)",
+      "brand": "Arctic / DeepCool / ID-COOLING",
+      "mpn": "COOLER-AIO-360",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "360"
+        ],
+        "any": [
+          "liquid freezer",
+          "lt720",
+          "ls720",
+          "le720",
+          "fx360",
+          "frozen",
+          "mystique"
+        ],
+        "exclude": [
+          "вентилятор",
+          "корпус"
+        ],
+        "min_price": 6000,
+        "max_price": 18000
+      },
+      "specs": {
+        "tdp_rating": 330,
+        "height_mm": 68,
+        "radiator_mm": 360,
+        "noise_dba": 23,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling_quality": 100
+      }
+    },
+    {
+      "id": "case_budget_matx",
+      "category": "case",
+      "name": "Zalman ZM-T6 / базовый корпус",
+      "brand": "Zalman / DeepCool",
+      "mpn": "CASE-ENTRY",
+      "tier": 2,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "zm-t6",
+          "matrexx 30",
+          "zalman s2",
+          "matrexx 40",
+          "1stplayer"
+        ],
+        "exclude": [
+          "б/п",
+          "500w",
+          "450w",
+          "400w",
+          "кабель"
+        ],
+        "min_price": 2200,
+        "max_price": 4600
+      },
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "max_gpu_length_mm": 295,
+        "max_cooler_height_mm": 165,
+        "max_psu_length_mm": 165,
+        "supported_radiators": [],
+        "airflow_tier": 2,
+        "fans_included": 1
+      },
+      "benchmarks": {
+        "case_quality": 66
+      }
+    },
+    {
+      "id": "case_cc550_mesh",
+      "category": "case",
+      "name": "DeepCool CC550 / CC560 / Zalman N4 Mesh",
+      "brand": "DeepCool / Zalman",
+      "mpn": "CASE-MESH-MID",
+      "tier": 3,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "cc550",
+          "cc560",
+          "zalman n4",
+          "cg540",
+          "ch560",
+          "ch370"
+        ],
+        "exclude": [
+          "б/п",
+          "500w"
+        ],
+        "min_price": 3400,
+        "max_price": 7800
+      },
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "max_gpu_length_mm": 370,
+        "max_cooler_height_mm": 163,
+        "max_psu_length_mm": 170,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 3,
+        "fans_included": 4
+      },
+      "benchmarks": {
+        "case_quality": 85
+      }
+    },
+    {
+      "id": "case_zalman_n7",
+      "category": "case",
+      "name": "Cougar Airface / Zalman N7 Plus V2 Mesh",
+      "brand": "Cougar / Zalman",
+      "mpn": "CASE-MESH-PLUS",
+      "tier": 3,
+      "match_rules": {
+        "all": [],
+        "any": [
+          "zalman n7",
+          "duoface",
+          "airface",
+          "uniface",
+          "mx330",
+          "montech"
+        ],
+        "exclude": [],
+        "min_price": 4200,
+        "max_price": 9800
+      },
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "max_gpu_length_mm": 370,
+        "max_cooler_height_mm": 165,
+        "max_psu_length_mm": 180,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 3,
+        "fans_included": 4
+      },
+      "benchmarks": {
+        "case_quality": 89
+      }
+    },
+    {
+      "id": "case_lancool_216",
+      "category": "case",
+      "name": "Lian Li LANCOOL 216X / 217 Mesh",
+      "brand": "Lian Li",
+      "mpn": "CASE-LANCOOL-216",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "lancool"
+        ],
+        "any": [
+          "216",
+          "217",
+          "207"
+        ],
+        "exclude": [
+          "кабель",
+          "пылевой",
+          "фильтр",
+          "кронштейн"
+        ],
+        "min_price": 7500,
+        "max_price": 17000
+      },
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "max_gpu_length_mm": 392,
+        "max_cooler_height_mm": 180,
+        "max_psu_length_mm": 220,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 3,
+        "fans_included": 3
+      },
+      "benchmarks": {
+        "case_quality": 98
+      }
+    },
+    {
+      "id": "case_lancool_3",
+      "category": "case",
+      "name": "Lian Li LANCOOL III / O11 Air Mesh",
+      "brand": "Lian Li",
+      "mpn": "CASE-LANCOOL-3",
+      "tier": 5,
+      "match_rules": {
+        "all": [
+          "lancool"
+        ],
+        "any": [
+          "iii",
+          "3"
+        ],
+        "exclude": [
+          "кабель",
+          "пылевой",
+          "фильтр",
+          "кронштейн",
+          "216",
+          "217",
+          "207"
+        ],
+        "min_price": 11000,
+        "max_price": 22000
+      },
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "ITX"
+        ],
+        "max_gpu_length_mm": 435,
+        "max_cooler_height_mm": 187,
+        "max_psu_length_mm": 220,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 3,
+        "fans_included": 4
+      },
+      "benchmarks": {
+        "case_quality": 100
+      }
+    },
+    {
+      "id": "cpu_r5_8400f",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 8400F",
+      "brand": "AMD",
+      "mpn": "100-000001591",
+      "tier": 2,
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "base_tdp": 65,
+        "pl2_tdp": 88,
+        "pcie_gen": 4,
+        "required_vrm_tier": 1,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 68,
+        "multicore": 56,
+        "ai_mem_bw": 74
+      },
+      "match_rules": {
+        "all": [
+          "8400f"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [
+          "компьютер",
+          "пк"
+        ],
+        "min_price": 6000,
+        "max_price": 22000
+      }
+    },
+    {
+      "id": "cpu_r5_7600x",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 7600X",
+      "brand": "AMD",
+      "mpn": "100-000000593",
+      "tier": 3,
+      "specs": {
+        "socket": "AM5",
+        "cores": 6,
+        "threads": 12,
+        "base_tdp": 105,
+        "pl2_tdp": 125,
+        "pcie_gen": 5,
+        "required_vrm_tier": 2,
+        "has_igpu": true,
+        "igpu_score": 20
+      },
+      "benchmarks": {
+        "gaming_ipc": 79,
+        "multicore": 65,
+        "ai_mem_bw": 84
+      },
+      "match_rules": {
+        "all": [
+          "7600x"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [
+          "7600xt",
+          "x3d"
+        ],
+        "min_price": 10000,
+        "max_price": 32000
+      }
+    },
+    {
+      "id": "cpu_r7_7700x",
+      "category": "cpu",
+      "name": "AMD Ryzen 7 7700X",
+      "brand": "AMD",
+      "mpn": "100-000000591",
+      "tier": 4,
+      "specs": {
+        "socket": "AM5",
+        "cores": 8,
+        "threads": 16,
+        "base_tdp": 105,
+        "pl2_tdp": 142,
+        "pcie_gen": 5,
+        "required_vrm_tier": 3,
+        "has_igpu": true,
+        "igpu_score": 20
+      },
+      "benchmarks": {
+        "gaming_ipc": 84,
+        "multicore": 78,
+        "ai_mem_bw": 86
+      },
+      "match_rules": {
+        "all": [
+          "7700x"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [
+          "7700xt",
+          "x3d"
+        ],
+        "min_price": 14000,
+        "max_price": 42000
+      }
+    },
+    {
+      "id": "cpu_r9_7900x",
+      "category": "cpu",
+      "name": "AMD Ryzen 9 7900X",
+      "brand": "AMD",
+      "mpn": "100-000000589",
+      "tier": 5,
+      "specs": {
+        "socket": "AM5",
+        "cores": 12,
+        "threads": 24,
+        "base_tdp": 170,
+        "pl2_tdp": 200,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": true,
+        "igpu_score": 20
+      },
+      "benchmarks": {
+        "gaming_ipc": 85,
+        "multicore": 92,
+        "ai_mem_bw": 92
+      },
+      "match_rules": {
+        "all": [
+          "7900x"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [
+          "x3d",
+          "xt",
+          "xtx"
+        ],
+        "min_price": 22000,
+        "max_price": 60000
+      }
+    },
+    {
+      "id": "cpu_r9_9900x",
+      "category": "cpu",
+      "name": "AMD Ryzen 9 9900X",
+      "brand": "AMD",
+      "mpn": "100-000000662",
+      "tier": 5,
+      "specs": {
+        "socket": "AM5",
+        "cores": 12,
+        "threads": 24,
+        "base_tdp": 120,
+        "pl2_tdp": 162,
+        "pcie_gen": 5,
+        "required_vrm_tier": 3,
+        "has_igpu": true,
+        "igpu_score": 22
+      },
+      "benchmarks": {
+        "gaming_ipc": 89,
+        "multicore": 95,
+        "ai_mem_bw": 95
+      },
+      "match_rules": {
+        "all": [
+          "9900x"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [
+          "x3d"
+        ],
+        "min_price": 24000,
+        "max_price": 65000
+      }
+    },
+    {
+      "id": "cpu_r9_9950x3d",
+      "category": "cpu",
+      "name": "AMD Ryzen 9 9950X3D",
+      "brand": "AMD",
+      "mpn": "100-000000719",
+      "tier": 5,
+      "specs": {
+        "socket": "AM5",
+        "cores": 16,
+        "threads": 32,
+        "base_tdp": 170,
+        "pl2_tdp": 200,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": true,
+        "igpu_score": 22
+      },
+      "benchmarks": {
+        "gaming_ipc": 100,
+        "multicore": 100,
+        "ai_mem_bw": 98
+      },
+      "match_rules": {
+        "all": [
+          "9950x3d"
+        ],
+        "any": [
+          "ryzen",
+          "amd"
+        ],
+        "exclude": [],
+        "min_price": 42000,
+        "max_price": 115000
+      }
+    },
+    {
+      "id": "cpu_i5_12600kf",
+      "category": "cpu",
+      "name": "Intel Core i5-12600KF",
+      "brand": "Intel",
+      "mpn": "CM8071504555228",
+      "tier": 3,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 10,
+        "threads": 16,
+        "base_tdp": 125,
+        "pl2_tdp": 150,
+        "pcie_gen": 5,
+        "required_vrm_tier": 2,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 71,
+        "multicore": 68,
+        "ai_mem_bw": 76
+      },
+      "match_rules": {
+        "all": [
+          "12600kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 10000,
+        "max_price": 28000
+      }
+    },
+    {
+      "id": "cpu_i5_13600kf",
+      "category": "cpu",
+      "name": "Intel Core i5-13600KF",
+      "brand": "Intel",
+      "mpn": "CM8071504821006",
+      "tier": 4,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 14,
+        "threads": 20,
+        "base_tdp": 125,
+        "pl2_tdp": 181,
+        "pcie_gen": 5,
+        "required_vrm_tier": 3,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 81,
+        "multicore": 80,
+        "ai_mem_bw": 82
+      },
+      "match_rules": {
+        "all": [
+          "13600kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 13000,
+        "max_price": 36000
+      }
+    },
+    {
+      "id": "cpu_i7_12700kf",
+      "category": "cpu",
+      "name": "Intel Core i7-12700KF",
+      "brand": "Intel",
+      "mpn": "CM8071504553829",
+      "tier": 4,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 12,
+        "threads": 20,
+        "base_tdp": 125,
+        "pl2_tdp": 190,
+        "pcie_gen": 5,
+        "required_vrm_tier": 3,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 76,
+        "multicore": 80,
+        "ai_mem_bw": 82
+      },
+      "match_rules": {
+        "all": [
+          "12700kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 15000,
+        "max_price": 38000
+      }
+    },
+    {
+      "id": "cpu_i7_13700kf",
+      "category": "cpu",
+      "name": "Intel Core i7-13700KF",
+      "brand": "Intel",
+      "mpn": "CM8071504820706",
+      "tier": 4,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 16,
+        "threads": 24,
+        "base_tdp": 125,
+        "pl2_tdp": 253,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 85,
+        "multicore": 89,
+        "ai_mem_bw": 88
+      },
+      "match_rules": {
+        "all": [
+          "13700kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 18000,
+        "max_price": 46000
+      }
+    },
+    {
+      "id": "cpu_i7_14700kf",
+      "category": "cpu",
+      "name": "Intel Core i7-14700KF",
+      "brand": "Intel",
+      "mpn": "CM8071504820722",
+      "tier": 5,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 20,
+        "threads": 28,
+        "base_tdp": 125,
+        "pl2_tdp": 253,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 87,
+        "multicore": 95,
+        "ai_mem_bw": 92
+      },
+      "match_rules": {
+        "all": [
+          "14700kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 22000,
+        "max_price": 56000
+      }
+    },
+    {
+      "id": "cpu_i9_14900kf",
+      "category": "cpu",
+      "name": "Intel Core i9-14900KF",
+      "brand": "Intel",
+      "mpn": "CM8071505094018",
+      "tier": 5,
+      "specs": {
+        "socket": "LGA1700",
+        "cores": 24,
+        "threads": 32,
+        "base_tdp": 125,
+        "pl2_tdp": 253,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 90,
+        "multicore": 98,
+        "ai_mem_bw": 94
+      },
+      "match_rules": {
+        "all": [
+          "14900kf"
+        ],
+        "any": [
+          "intel",
+          "core"
+        ],
+        "exclude": [],
+        "min_price": 30000,
+        "max_price": 75000
+      }
+    },
+    {
+      "id": "cpu_ultra5_225f",
+      "category": "cpu",
+      "name": "Intel Core Ultra 5 225F",
+      "brand": "Intel",
+      "mpn": "AT8076806419",
+      "tier": 3,
+      "specs": {
+        "socket": "LGA1851",
+        "cores": 10,
+        "threads": 10,
+        "base_tdp": 65,
+        "pl2_tdp": 121,
+        "pcie_gen": 5,
+        "required_vrm_tier": 2,
+        "has_igpu": false,
+        "igpu_score": 0
+      },
+      "benchmarks": {
+        "gaming_ipc": 72,
+        "multicore": 68,
+        "ai_mem_bw": 84
+      },
+      "match_rules": {
+        "all": [
+          "225f"
+        ],
+        "any": [
+          "ultra",
+          "intel"
+        ],
+        "exclude": [],
+        "min_price": 9000,
+        "max_price": 28000
+      }
+    },
+    {
+      "id": "cpu_ultra9_285k",
+      "category": "cpu",
+      "name": "Intel Core Ultra 9 285K",
+      "brand": "Intel",
+      "mpn": "AT8076806419",
+      "tier": 5,
+      "specs": {
+        "socket": "LGA1851",
+        "cores": 24,
+        "threads": 24,
+        "base_tdp": 125,
+        "pl2_tdp": 250,
+        "pcie_gen": 5,
+        "required_vrm_tier": 4,
+        "has_igpu": true,
+        "igpu_score": 32
+      },
+      "benchmarks": {
+        "gaming_ipc": 86,
+        "multicore": 100,
+        "ai_mem_bw": 96
+      },
+      "match_rules": {
+        "all": [
+          "285k"
+        ],
+        "any": [
+          "ultra",
+          "intel"
+        ],
+        "exclude": [],
+        "min_price": 34000,
+        "max_price": 88000
+      }
+    },
+    {
+      "id": "gpu_rtx_5050_8g",
+      "category": "gpu",
+      "name": "NVIDIA GeForce RTX 5050 8GB",
+      "brand": "NVIDIA",
+      "mpn": "RTX5050-8G",
+      "tier": 2,
+      "specs": {
+        "vendor": "NVIDIA",
+        "vram_gb": 8,
+        "mem_bw_gbs": 320,
+        "tdp": 130,
+        "pcie_gen": 5,
+        "pcie_lanes": 8,
+        "length_mm": 245,
+        "has_cuda": true,
+        "needs_12vhpwr": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 54,
+        "gaming_1440p": 45,
+        "gaming_4k": 28,
+        "rt_score": 52,
+        "ai_tflops": 52,
+        "render_score": 54
+      },
+      "match_rules": {
+        "all": [
+          "5050"
+        ],
+        "any": [
+          "rtx",
+          "geforce"
+        ],
+        "exclude": [
+          "ноутбук",
+          "laptop"
+        ],
+        "min_price": 32000,
+        "max_price": 75000
+      }
+    },
+    {
+      "id": "gpu_rx_7650_gre_8g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 7650 GRE 8GB",
+      "brand": "AMD",
+      "mpn": "RX7650GRE-8G",
+      "tier": 2,
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 8,
+        "mem_bw_gbs": 288,
+        "tdp": 170,
+        "pcie_gen": 4,
+        "pcie_lanes": 8,
+        "length_mm": 255,
+        "has_cuda": false,
+        "needs_12vhpwr": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 52,
+        "gaming_1440p": 43,
+        "gaming_4k": 26,
+        "rt_score": 32,
+        "ai_tflops": 30,
+        "render_score": 38
+      },
+      "match_rules": {
+        "all": [
+          "7650"
+        ],
+        "any": [
+          "radeon",
+          "rx"
+        ],
+        "exclude": [],
+        "min_price": 28000,
+        "max_price": 68000
+      }
+    },
+    {
+      "id": "gpu_rx_9070_16g",
+      "category": "gpu",
+      "name": "AMD Radeon RX 9070 16GB",
+      "brand": "AMD",
+      "mpn": "RX9070-16G",
+      "tier": 4,
+      "specs": {
+        "vendor": "AMD",
+        "vram_gb": 16,
+        "mem_bw_gbs": 640,
+        "tdp": 220,
+        "pcie_gen": 5,
+        "pcie_lanes": 16,
+        "length_mm": 305,
+        "has_cuda": false,
+        "needs_12vhpwr": false
+      },
+      "benchmarks": {
+        "gaming_1080p": 86,
+        "gaming_1440p": 84,
+        "gaming_4k": 72,
+        "rt_score": 74,
+        "ai_tflops": 66,
+        "render_score": 68
+      },
+      "match_rules": {
+        "all": [
+          "9070",
+          "16gb"
+        ],
+        "any": [
+          "radeon",
+          "rx"
+        ],
+        "exclude": [
+          "xt",
+          "gre",
+          "9070xt"
+        ],
+        "min_price": 72000,
+        "max_price": 155000
+      }
+    },
+    {
+      "id": "mobo_b650m_wifi",
+      "category": "mobo",
+      "name": "Материнская плата B650M Wi-Fi (AM5)",
+      "brand": "MSI",
+      "mpn": "B650M-WIFI",
+      "tier": 3,
+      "specs": {
+        "socket": "AM5",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "mATX",
+        "pcie_gen": 4,
+        "vrm_tier": 3,
+        "has_wifi": true,
+        "m2_slots": 2
+      },
+      "benchmarks": {
+        "quality": 82,
+        "upgradability": 92
+      },
+      "match_rules": {
+        "all": [
+          "b650m"
+        ],
+        "any": [
+          "wifi",
+          "wi-fi"
+        ],
+        "exclude": [],
+        "min_price": 11000,
+        "max_price": 28000
+      }
+    },
+    {
+      "id": "mobo_b650_atx",
+      "category": "mobo",
+      "name": "Материнская плата B650 ATX (AM5)",
+      "brand": "MSI",
+      "mpn": "B650-ATX",
+      "tier": 3,
+      "specs": {
+        "socket": "AM5",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "ATX",
+        "pcie_gen": 4,
+        "vrm_tier": 3,
+        "has_wifi": false,
+        "m2_slots": 3
+      },
+      "benchmarks": {
+        "quality": 84,
+        "upgradability": 94
+      },
+      "match_rules": {
+        "all": [
+          "b650"
+        ],
+        "any": [
+          "pro",
+          "gaming",
+          "tomahawk",
+          "aorus",
+          "tuf",
+          "eagle",
+          "ds3h",
+          "steel",
+          "pg"
+        ],
+        "exclude": [
+          "b650m",
+          "itx",
+          "b650i"
+        ],
+        "min_price": 12000,
+        "max_price": 32000
+      }
+    },
+    {
+      "id": "mobo_x870e_wifi",
+      "category": "mobo",
+      "name": "Материнская плата X870E Wi-Fi ATX (AM5)",
+      "brand": "MSI",
+      "mpn": "X870E-WIFI",
+      "tier": 5,
+      "specs": {
+        "socket": "AM5",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "ATX",
+        "pcie_gen": 5,
+        "vrm_tier": 5,
+        "has_wifi": true,
+        "m2_slots": 4
+      },
+      "benchmarks": {
+        "quality": 98,
+        "upgradability": 100
+      },
+      "match_rules": {
+        "all": [
+          "x870e"
+        ],
+        "any": [
+          "wifi",
+          "wi-fi",
+          "aorus",
+          "rog",
+          "pro",
+          "tomahawk",
+          "steel"
+        ],
+        "exclude": [
+          "itx"
+        ],
+        "min_price": 19000,
+        "max_price": 65000
+      }
+    },
+    {
+      "id": "mobo_b760m_ddr5",
+      "category": "mobo",
+      "name": "Материнская плата B760M DDR5 (LGA1700)",
+      "brand": "Gigabyte",
+      "mpn": "B760M-D5",
+      "tier": 2,
+      "specs": {
+        "socket": "LGA1700",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "mATX",
+        "pcie_gen": 4,
+        "vrm_tier": 2,
+        "has_wifi": false,
+        "m2_slots": 2
+      },
+      "benchmarks": {
+        "quality": 76,
+        "upgradability": 74
+      },
+      "match_rules": {
+        "all": [
+          "b760m"
+        ],
+        "any": [
+          "ds3h",
+          "pro",
+          "gaming",
+          "prime",
+          "aorus",
+          "mortal",
+          "mortar",
+          "bomber"
+        ],
+        "exclude": [
+          "ddr4",
+          "d4",
+          "wifi",
+          "wi-fi"
+        ],
+        "min_price": 7500,
+        "max_price": 20000
+      }
+    },
+    {
+      "id": "mobo_b760_atx_ddr5",
+      "category": "mobo",
+      "name": "Материнская плата B760 ATX DDR5 (LGA1700)",
+      "brand": "Gigabyte",
+      "mpn": "B760-ATX-D5",
+      "tier": 3,
+      "specs": {
+        "socket": "LGA1700",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "ATX",
+        "pcie_gen": 5,
+        "vrm_tier": 3,
+        "has_wifi": false,
+        "m2_slots": 3
+      },
+      "benchmarks": {
+        "quality": 82,
+        "upgradability": 78
+      },
+      "match_rules": {
+        "all": [
+          "b760"
+        ],
+        "any": [
+          "gaming x",
+          "tomahawk",
+          "pro",
+          "tuf",
+          "prime",
+          "aorus",
+          "ds3h",
+          "pg"
+        ],
+        "exclude": [
+          "b760m",
+          "b760i",
+          "itx",
+          "ddr4",
+          "d4"
+        ],
+        "min_price": 8500,
+        "max_price": 24000
+      }
+    },
+    {
+      "id": "mobo_b860_atx",
+      "category": "mobo",
+      "name": "Материнская плата B860 ATX (LGA1851)",
+      "brand": "Gigabyte",
+      "mpn": "B860-ATX",
+      "tier": 3,
+      "specs": {
+        "socket": "LGA1851",
+        "ram_type": "DDR5",
+        "ram_slots": 4,
+        "form_factor": "ATX",
+        "pcie_gen": 5,
+        "vrm_tier": 3,
+        "has_wifi": true,
+        "m2_slots": 3
+      },
+      "benchmarks": {
+        "quality": 85,
+        "upgradability": 90
+      },
+      "match_rules": {
+        "all": [
+          "b860"
+        ],
+        "any": [
+          "ds3h",
+          "gaming",
+          "pro",
+          "eagle",
+          "tuf",
+          "aorus",
+          "tomahawk"
+        ],
+        "exclude": [
+          "b860m",
+          "b860i",
+          "itx"
+        ],
+        "min_price": 11500,
+        "max_price": 32000
+      }
+    },
+    {
+      "id": "ram_ddr5_32_6400",
+      "category": "ram",
+      "name": "32 ГБ (2×16 ГБ) DDR5-6400 CL32",
+      "brand": "TeamGroup",
+      "mpn": "DDR5-32GB-6400",
+      "tier": 4,
+      "specs": {
+        "ram_type": "DDR5",
+        "gb": 32,
+        "sticks": 2,
+        "mhz": 6400,
+        "cl": 32
+      },
+      "benchmarks": {
+        "speed_score": 98
+      },
+      "match_rules": {
+        "all": [
+          "ddr5",
+          "32"
+        ],
+        "any": [
+          "6400",
+          "6400mhz"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "1x32",
+          "64gb"
+        ],
+        "min_price": 35000,
+        "max_price": 95000
+      }
+    },
+    {
+      "id": "ram_ddr5_48_6000",
+      "category": "ram",
+      "name": "48 ГБ (2×24 ГБ) DDR5-6000",
+      "brand": "Patriot",
+      "mpn": "DDR5-48GB-6000",
+      "tier": 4,
+      "specs": {
+        "ram_type": "DDR5",
+        "gb": 48,
+        "sticks": 2,
+        "mhz": 6000,
+        "cl": 30
+      },
+      "benchmarks": {
+        "speed_score": 96
+      },
+      "match_rules": {
+        "all": [
+          "ddr5",
+          "48gb"
+        ],
+        "any": [
+          "2x24gb",
+          "2х24gb",
+          "6000mhz",
+          "6400mhz",
+          "5600mhz"
+        ],
+        "exclude": [
+          "so-dimm",
+          "sodimm",
+          "ecc",
+          "96"
+        ],
+        "min_price": 50000,
+        "max_price": 150000
+      }
+    },
+    {
+      "id": "ssd_2tb_pcie5",
+      "category": "ssd",
+      "name": "SSD 2 ТБ NVMe PCIe 5.0 PRO",
+      "brand": "Samsung",
+      "mpn": "MZ-VAP2T0BW",
+      "tier": 5,
+      "specs": {
+        "gb": 2000,
+        "pcie_gen": 5,
+        "read_mbs": 14000,
+        "tbw": 1200,
+        "has_dram": true
+      },
+      "benchmarks": {
+        "speed": 100,
+        "endurance": 98
+      },
+      "match_rules": {
+        "all": [],
+        "any": [
+          "9100 pro",
+          "t700",
+          "t705",
+          "mp700",
+          "sn8100"
+        ],
+        "exclude": [
+          "1tb",
+          "1000",
+          "4tb",
+          "4000"
+        ],
+        "min_price": 28000,
+        "max_price": 75000
+      }
+    },
+    {
+      "id": "ssd_4tb_nvme",
+      "category": "ssd",
+      "name": "SSD 4 ТБ NVMe M.2 PCIe 4.0 PRO",
+      "brand": "Samsung",
+      "mpn": "SSD-4TB-NVME",
+      "tier": 5,
+      "specs": {
+        "gb": 4000,
+        "pcie_gen": 4,
+        "read_mbs": 7200,
+        "tbw": 2400,
+        "has_dram": true
+      },
+      "benchmarks": {
+        "speed": 96,
+        "endurance": 100
+      },
+      "match_rules": {
+        "all": [],
+        "any": [
+          "4tb",
+          "4000gb"
+        ],
+        "exclude": [
+          "sata",
+          "2.5",
+          "внешн",
+          "external",
+          "portable",
+          "t7",
+          "t9"
+        ],
+        "min_price": 42000,
+        "max_price": 115000
+      }
+    },
+    {
+      "id": "cooler_ak400",
+      "category": "cooler",
+      "name": "DeepCool AK400 / ID-COOLING FROZN A400",
+      "brand": "DeepCool",
+      "mpn": "AK400",
+      "tier": 3,
+      "specs": {
+        "tdp_rating": 220,
+        "height_mm": 155,
+        "radiator_mm": 0,
+        "noise_dba": 25,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling": 76,
+        "quiet": 84
+      },
+      "match_rules": {
+        "all": [],
+        "any": [
+          "ak400",
+          "frozn a400",
+          "frozn a410"
+        ],
+        "exclude": [
+          "digital",
+          "zero"
+        ],
+        "min_price": 1300,
+        "max_price": 5500
+      }
+    },
+    {
+      "id": "cooler_ak620",
+      "category": "cooler",
+      "name": "DeepCool AK620 (2 башни, 260 Вт)",
+      "brand": "DeepCool",
+      "mpn": "AK620",
+      "tier": 4,
+      "specs": {
+        "tdp_rating": 260,
+        "height_mm": 160,
+        "radiator_mm": 0,
+        "noise_dba": 24,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling": 91,
+        "quiet": 88
+      },
+      "match_rules": {
+        "all": [
+          "ak620"
+        ],
+        "any": [
+          "deepcool"
+        ],
+        "exclude": [],
+        "min_price": 3200,
+        "max_price": 11000
+      }
+    },
+    {
+      "id": "cooler_aio_240",
+      "category": "cooler",
+      "name": "СЖО 240 мм (Thermalright / DeepCool / PCcooler)",
+      "brand": "Thermalright",
+      "mpn": "AIO-240",
+      "tier": 4,
+      "specs": {
+        "tdp_rating": 260,
+        "height_mm": 55,
+        "radiator_mm": 240,
+        "noise_dba": 26,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling": 90,
+        "quiet": 84
+      },
+      "match_rules": {
+        "all": [
+          "240"
+        ],
+        "any": [
+          "aqua elite",
+          "frozen",
+          "da240",
+          "le520",
+          "ls520",
+          "lt520",
+          "liquid freezer"
+        ],
+        "exclude": [
+          "exegate",
+          "вентилятор"
+        ],
+        "min_price": 2800,
+        "max_price": 12500
+      }
+    },
+    {
+      "id": "cooler_aio_280",
+      "category": "cooler",
+      "name": "СЖО 280 мм (Arctic Liquid Freezer III 280)",
+      "brand": "Arctic",
+      "mpn": "ACFRE00135A",
+      "tier": 5,
+      "specs": {
+        "tdp_rating": 320,
+        "height_mm": 65,
+        "radiator_mm": 280,
+        "noise_dba": 22,
+        "supported_sockets": [
+          "AM4",
+          "AM5",
+          "LGA1700",
+          "LGA1851"
+        ]
+      },
+      "benchmarks": {
+        "cooling": 97,
+        "quiet": 94
+      },
+      "match_rules": {
+        "all": [
+          "280"
+        ],
+        "any": [
+          "liquid freezer",
+          "coreliquid",
+          "kraken",
+          "aqua"
+        ],
+        "exclude": [
+          "вентилятор"
+        ],
+        "min_price": 4500,
+        "max_price": 18000
+      }
+    },
+    {
+      "id": "case_cg330_matx",
+      "category": "case",
+      "name": "DeepCool CG330 3F (компакт mATX Mesh)",
+      "brand": "DeepCool",
+      "mpn": "R-CG330-BKAGM3-G",
+      "tier": 3,
+      "specs": {
+        "supported_form_factors": [
+          "mATX",
+          "Mini-ITX"
+        ],
+        "max_gpu_length_mm": 360,
+        "max_cooler_height_mm": 170,
+        "max_psu_length_mm": 170,
+        "supported_radiators": [
+          240,
+          280
+        ],
+        "airflow_tier": 3,
+        "fans_included": 3
+      },
+      "benchmarks": {
+        "airflow": 84,
+        "build_quality": 82
+      },
+      "match_rules": {
+        "all": [],
+        "any": [
+          "cg330",
+          "v100 mini",
+          "ch370"
+        ],
+        "exclude": [
+          "б/п"
+        ],
+        "min_price": 3200,
+        "max_price": 8500
+      }
+    },
+    {
+      "id": "case_ch560_mesh",
+      "category": "case",
+      "name": "DeepCool CH560 Mesh ARGB (ATX, 4 вент.)",
+      "brand": "DeepCool",
+      "mpn": "R-CH560-BKAPE4-G-1",
+      "tier": 4,
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "Mini-ITX"
+        ],
+        "max_gpu_length_mm": 380,
+        "max_cooler_height_mm": 175,
+        "max_psu_length_mm": 180,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 4,
+        "fans_included": 4
+      },
+      "benchmarks": {
+        "airflow": 94,
+        "build_quality": 90
+      },
+      "match_rules": {
+        "all": [],
+        "any": [
+          "ch560",
+          "ck560"
+        ],
+        "exclude": [
+          "б/п"
+        ],
+        "min_price": 6500,
+        "max_price": 14500
+      }
+    },
+    {
+      "id": "case_o11_mini_flow",
+      "category": "case",
+      "name": "Lian Li O11 Dynamic Mini V2 Flow (mATX/ATX)",
+      "brand": "Lian Li",
+      "mpn": "O11D-MINI-V2",
+      "tier": 4,
+      "specs": {
+        "supported_form_factors": [
+          "ATX",
+          "mATX",
+          "Mini-ITX"
+        ],
+        "max_gpu_length_mm": 370,
+        "max_cooler_height_mm": 170,
+        "max_psu_length_mm": 170,
+        "supported_radiators": [
+          240,
+          280,
+          360
+        ],
+        "airflow_tier": 4,
+        "fans_included": 4
+      },
+      "benchmarks": {
+        "airflow": 93,
+        "build_quality": 95
+      },
+      "match_rules": {
+        "all": [
+          "o11",
+          "mini"
+        ],
+        "any": [
+          "lian li"
+        ],
+        "exclude": [
+          "б/п"
+        ],
+        "min_price": 6500,
+        "max_price": 16000
+      }
+    }
+  ]
+}

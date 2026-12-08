@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<yml_catalog date="2026-12-08 01:00">
+  <shop>
+    <name>Ситилинк (Партнёрский YML-фид — пример структуры)</name>
+    <company>Ситилинк</company>
+    <url>https://www.citilink.ru/</url>
+    <currencies>
+      <currency id="RUR" rate="1"/>
+    </currencies>
+    <categories>
+      <category id="101">Процессоры</category>
+      <category id="102">Видеокарты</category>
+      <category id="104">Оперативная память</category>
+      <category id="106">Блоки питания</category>
+    </categories>
+    <offers>
+      <offer id="ct_2026001" available="true">
+        <url>https://www.citilink.ru/product/processor-amd-ryzen-5-7500f-oem/</url>
+        <price>14290</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>101</categoryId>
+        <vendor>AMD</vendor>
+        <vendorCode>100-000000597</vendorCode>
+        <name>Процессор AMD Ryzen 5 7500F OEM</name>
+      </offer>
+      <offer id="ct_2026002" available="true">
+        <url>https://www.citilink.ru/product/processor-amd-ryzen-7-7700-oem/</url>
+        <price>21490</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>101</categoryId>
+        <vendor>AMD</vendor>
+        <vendorCode>100-000000592</vendorCode>
+        <name>Процессор AMD Ryzen 7 7700 OEM</name>
+      </offer>
+      <offer id="ct_2026003" available="true">
+        <url>https://www.citilink.ru/product/videokarta-palit-rtx-5060-ti-16gb/</url>
+        <price>88990</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>102</categoryId>
+        <vendor>Palit</vendor>
+        <vendorCode>RTX5060TI-16G</vendorCode>
+        <name>Видеокарта Palit GeForce RTX 5060 Ti Infinity 3 16GB</name>
+      </offer>
+      <offer id="ct_2026004" available="true">
+        <url>https://www.citilink.ru/product/videokarta-palit-rtx-5070-12gb/</url>
+        <price>119990</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>102</categoryId>
+        <vendor>Palit</vendor>
+        <vendorCode>RTX5070-12G</vendorCode>
+        <name>Видеокарта Palit GeForce RTX 5070 GamingPro 12GB</name>
+      </offer>
+      <offer id="ct_2026005" available="true">
+        <url>https://www.citilink.ru/product/operativnaya-pamyat-adata-xpg-32gb-ddr5-6000/</url>
+        <price>42990</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>104</categoryId>
+        <vendor>ADATA</vendor>
+        <vendorCode>DDR5-32GB-6000</vendorCode>
+        <name>Оперативная память ADATA XPG Lancer 32Gb DDR5 6000MHz (2x16Gb)</name>
+      </offer>
+      <offer id="ct_2026006" available="true">
+        <url>https://www.citilink.ru/product/blok-pitaniya-deepcool-pn750m/</url>
+        <price>11990</price>
+        <currencyId>RUR</currencyId>
+        <categoryId>106</categoryId>
+        <vendor>DeepCool</vendor>
+        <vendorCode>PN750M</vendorCode>
+        <name>Блок питания 750W DeepCool PN750M Gold ATX 3.1</name>
+      </offer>
+    </offers>
+  </shop>
+</yml_catalog>

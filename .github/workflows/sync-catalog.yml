@@ -1,0 +1,39 @@
+name: KONFIG Autonomous Catalog Sync (D1)
+
+on:
+  schedule:
+    # Runs every 4 hours on a PUBLIC repo (0 private Actions minutes consumed!)
+    - cron: '17 */4 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: konfig-catalog-sync
+  cancel-in-progress: true
+
+jobs:
+  sync-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Crawl live Russian stores and sync to Cloudflare D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_D1_DB_ID: ${{ secrets.CLOUDFLARE_D1_DB_ID || vars.CLOUDFLARE_D1_DB_ID }}
+          YML_FEED_URLS: ${{ secrets.YML_FEED_URLS || vars.YML_FEED_URLS }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "CLOUDFLARE_API_TOKEN is not configured yet — running crawler verification only."
+            python scripts/autonomous_sync.py --batch-size 400
+            echo "Add CLOUDFLARE_API_TOKEN (D1:Edit) in Repo Settings -> Secrets -> Actions to enable direct D1 upload."
+          else
+            python scripts/autonomous_sync.py --apply-remote --use-d1-api --batch-size 350
+          fi

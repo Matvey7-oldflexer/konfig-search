@@ -1,0 +1,1181 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>КОНФИГ — Поисковик техники РФ, карта цен, аудит и конфигуратор ПК</title>
+  <meta name="theme-color" content="#d9481e">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Перейти к сборке</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-group">
+        <a href="/" class="brand" aria-label="КОНФИГ — на главную">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <path d="M9 9h6v6H9z"/>
+              <path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>
+            </svg>
+          </span>
+          <span class="brand-word">КОНФИГ</span>
+        </a>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <button type="button" class="city-top-btn" id="header-city-btn" aria-haspopup="dialog" title="Выбрать любой город России для расчёта доставки">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s7-5.5 7-12a7 7 0 1 0-14 0c0 6.5 7 12 7 12z"/>
+            <circle cx="12" cy="10" r="2.5"/>
+          </svg>
+          <span id="header-city-name">Каменск-Уральский</span>
+        </button>
+      </div>
+
+      <div class="global-search-wrap" role="search">
+        <svg class="global-search-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="11" cy="11" r="7"/>
+          <path d="m20 20-3.5-3.5"/>
+        </svg>
+        <input
+          type="search"
+          id="global-search-input"
+          class="global-search-input"
+          placeholder="Поиск по 5 800+ товарам: rtx 5070, айфон 16, телевизор 55 4к, монитор 27 144, ноут до 90к..."
+          autocomplete="off"
+          aria-label="Сквозной поиск по каталогу"
+        >
+        <kbd class="search-kbd-hint hide-sm" aria-hidden="true">/</kbd>
+        <div class="global-search-dropdown is-hidden" id="global-search-dropdown" role="listbox"></div>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Инструменты конфигуратора">
+        <button type="button" class="pill-btn status-pill" id="open-stores-btn" aria-haspopup="dialog">
+          <span class="live-dot" aria-hidden="true"></span>
+          <span id="header-sync-label">4 магазина</span>
+        </button>
+
+        <button type="button" class="pill-btn" id="open-saved-btn" aria-haspopup="dialog" aria-label="Сохранённые сборки">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+          </svg>
+          <span class="hide-md">Сборки</span>
+          <span class="count-badge count-badge-muted" id="saved-count-badge">0</span>
+        </button>
+
+        <button type="button" class="pill-btn" id="open-cart-btn" aria-haspopup="dialog" aria-label="Список покупок">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M6 6h15l-1.5 9h-12z"/>
+            <path d="M6 6 5 3H2"/>
+            <circle cx="9.5" cy="20" r="1.5"/>
+            <circle cx="17.5" cy="20" r="1.5"/>
+          </svg>
+          <span class="hide-xs">Список покупок</span>
+          <span class="count-badge" id="cart-count-badge">8</span>
+        </button>
+
+        <button type="button" class="pill-btn" id="share-link-btn" aria-label="Скопировать ссылку на сборку">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+          <span class="hide-sm">Ссылка</span>
+        </button>
+
+        <button type="button" class="icon-btn" id="theme-toggle-btn" aria-label="Переключить тему оформления" title="Сменить тему">
+          <svg id="theme-icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          <svg id="theme-icon-sun" class="is-hidden" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <nav class="platform-nav" aria-label="Разделы сервиса">
+    <div class="platform-nav-inner">
+      <button type="button" class="platform-tab is-active" data-view="builder">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6v6H9z"/></svg>
+        <span>Конфигуратор ПК</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="catalog">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        <span>Каталог</span>
+        <span class="nav-badge" id="nav-catalog-count">5 882</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="deals">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        <span>Скидки и Цены</span>
+        <span class="nav-badge nav-badge-accent" id="nav-deals-count">LIVE</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="audit">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        <span>Проверить цену</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="compare">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+        <span>Сравнение</span>
+        <span class="nav-badge" id="nav-compare-count">0</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="sniper">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>
+        <span>Снайпер</span>
+        <span class="nav-badge" id="nav-sniper-count">0</span>
+      </button>
+      <button type="button" class="platform-tab" data-view="garage">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+        <span>Мой гараж</span>
+        <span class="nav-badge" id="nav-garage-count">0</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="app-shell" id="view-builder">
+    <aside class="sidebar" aria-label="Параметры подбора ПК">
+      <div class="sidebar-card">
+        <div class="sidebar-head">
+          <h1 class="page-title">Конфигуратор ПК</h1>
+          <button type="button" class="stage-note stage-note-link" id="jump-laptops-btn">Ноутбуки и мониторы →</button>
+        </div>
+
+        <!-- 1. Задача -->
+        <section class="control-block" aria-labelledby="lbl-profile">
+          <h2 class="control-label" id="lbl-profile">1. Основная задача</h2>
+          <div class="profile-grid" role="radiogroup" aria-labelledby="lbl-profile">
+            <button type="button" class="profile-card is-active" data-profile="gaming" role="radio" aria-checked="true">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="2" y="6" width="20" height="12" rx="4"/>
+                <path d="M6 12h4M8 10v4M15 11h.01M17.5 13h.01"/>
+              </svg>
+              <span class="profile-name">Игры</span>
+              <span class="profile-desc">FPS и графика</span>
+            </button>
+            <button type="button" class="profile-card" data-profile="local_ai" role="radio" aria-checked="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="4" y="4" width="16" height="16" rx="2"/>
+                <path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
+              </svg>
+              <span class="profile-name">Нейросети</span>
+              <span class="profile-desc">LLM, Flux, CUDA</span>
+            </button>
+            <button type="button" class="profile-card" data-profile="workstation" role="radio" aria-checked="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <path d="M12 2 2 7l10 5 10-5-10-5z"/>
+                <path d="m2 17 10 5 10-5"/>
+                <path d="m2 12 10 5 10-5"/>
+              </svg>
+              <span class="profile-name">3D и видео</span>
+              <span class="profile-desc">Рендер, монтаж, код</span>
+            </button>
+            <button type="button" class="profile-card" data-profile="office" role="radio" aria-checked="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="12" rx="2"/>
+                <path d="M8 20h8M12 16v4"/>
+              </svg>
+              <span class="profile-name">Офис и учёба</span>
+              <span class="profile-desc">Тишина и работа</span>
+            </button>
+            <button type="button" class="profile-card profile-card-wide" data-profile="all_round" role="radio" aria-checked="false">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <path d="M12 3v18M3 12h18"/>
+              </svg>
+              <div class="profile-wide-text">
+                <span class="profile-name">Универсальный ПК</span>
+                <span class="profile-desc">Игры 1440p + монтаж + локальные модели</span>
+              </div>
+            </button>
+          </div>
+        </section>
+
+        <!-- 2. Уточнение сценария (динамически под задачу) -->
+        <section class="control-block" id="gaming-options" aria-labelledby="lbl-gaming-sub">
+          <h2 class="control-label" id="lbl-gaming-sub">2. Монитор и стиль игр</h2>
+          <div>
+            <span class="sub-label">Разрешение монитора</span>
+            <div class="seg-control" role="radiogroup" aria-label="Разрешение монитора">
+              <button type="button" class="seg-btn" data-res="1080p" role="radio" aria-checked="false">1080p</button>
+              <button type="button" class="seg-btn is-active" data-res="1440p" role="radio" aria-checked="true">2K 1440p</button>
+              <button type="button" class="seg-btn" data-res="4k" role="radio" aria-checked="false">4K UHD</button>
+            </div>
+          </div>
+          <div>
+            <span class="sub-label">Частота экрана (Гц)</span>
+            <div class="seg-control" role="radiogroup" aria-label="Частота обновления монитора">
+              <button type="button" class="seg-btn" data-hz="60" role="radio" aria-checked="false">60–75 Гц</button>
+              <button type="button" class="seg-btn is-active" data-hz="144" role="radio" aria-checked="true">144–165 Гц</button>
+              <button type="button" class="seg-btn" data-hz="240" role="radio" aria-checked="false">240+ Гц</button>
+            </div>
+          </div>
+          <div>
+            <span class="sub-label">Во что играете чаще</span>
+            <div class="seg-control" role="radiogroup" aria-label="Жанр игр">
+              <button type="button" class="seg-btn is-active" data-genre="mixed" role="radio" aria-checked="true">Всё подряд</button>
+              <button type="button" class="seg-btn" data-genre="esports" role="radio" aria-checked="false">Киберспорт</button>
+              <button type="button" class="seg-btn" data-genre="aaa" role="radio" aria-checked="false">AAA-сюжет</button>
+            </div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-rt">
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-text">Приоритет трассировки лучей (RT)</span>
+          </label>
+        </section>
+
+        <section class="control-block is-hidden" id="ai-options" aria-labelledby="lbl-ai-sub">
+          <h2 class="control-label" id="lbl-ai-sub">2. Сценарий нейросетей</h2>
+          <div>
+            <span class="sub-label">Основная нагрузка</span>
+            <div class="seg-control" role="radiogroup" aria-label="Тип ИИ-нагрузки">
+              <button type="button" class="seg-btn is-active" data-ai-focus="llm" role="radio" aria-checked="true">LLM / Чат</button>
+              <button type="button" class="seg-btn" data-ai-focus="image_video" role="radio" aria-checked="false">Flux / Видео</button>
+              <button type="button" class="seg-btn" data-ai-focus="training" role="radio" aria-checked="false">Обучение</button>
+            </div>
+          </div>
+          <div>
+            <span class="sub-label">Минимум видеопамяти (VRAM)</span>
+            <div class="seg-control" role="radiogroup" aria-label="Минимальный объём видеопамяти">
+              <button type="button" class="seg-btn is-active" data-vram="0" role="radio" aria-checked="true">Авто</button>
+              <button type="button" class="seg-btn" data-vram="12" role="radio" aria-checked="false">12+ ГБ</button>
+              <button type="button" class="seg-btn" data-vram="16" role="radio" aria-checked="false">16+ ГБ</button>
+              <button type="button" class="seg-btn" data-vram="24" role="radio" aria-checked="false">24+ ГБ</button>
+            </div>
+          </div>
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-cuda" checked>
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-text">Только NVIDIA (CUDA / TensorRT)</span>
+          </label>
+        </section>
+
+        <section class="control-block is-hidden" id="work-options" aria-labelledby="lbl-work-sub">
+          <h2 class="control-label" id="lbl-work-sub">2. Рабочий профиль</h2>
+          <div class="seg-control" role="radiogroup" aria-label="Рабочее направление">
+            <button type="button" class="seg-btn is-active" data-work-focus="video" role="radio" aria-checked="true">Монтаж 4K</button>
+            <button type="button" class="seg-btn" data-work-focus="3d" role="radio" aria-checked="false">3D / Blender</button>
+            <button type="button" class="seg-btn" data-work-focus="dev" role="radio" aria-checked="false">Код / Docker</button>
+          </div>
+        </section>
+
+        <section class="control-block is-hidden" id="office-options" aria-labelledby="lbl-office-sub">
+          <h2 class="control-label" id="lbl-office-sub">2. Формат офисного ПК</h2>
+          <div class="seg-control" role="radiogroup" aria-label="Офисный режим">
+            <button type="button" class="seg-btn is-active" data-office-focus="compact" role="radio" aria-checked="true">Тихий iGPU</button>
+            <button type="button" class="seg-btn" data-office-focus="multitask" role="radio" aria-checked="false">32 ГБ / 1С</button>
+            <button type="button" class="seg-btn" data-office-focus="upgradeable" role="radio" aria-checked="false">Под GPU</button>
+          </div>
+        </section>
+
+        <section class="control-block is-hidden" id="allround-options" aria-labelledby="lbl-allround-sub">
+          <h2 class="control-label" id="lbl-allround-sub">2. Монитор для универсального ПК</h2>
+          <div class="seg-control" role="radiogroup" aria-label="Разрешение монитора">
+            <button type="button" class="seg-btn" data-res="1080p" role="radio" aria-checked="false">1080p</button>
+            <button type="button" class="seg-btn is-active" data-res="1440p" role="radio" aria-checked="true">2K 1440p</button>
+            <button type="button" class="seg-btn" data-res="4k" role="radio" aria-checked="false">4K UHD</button>
+          </div>
+        </section>
+
+        <!-- 3. Бюджет -->
+        <section class="control-block" aria-labelledby="lbl-budget">
+          <div class="control-head-row">
+            <label class="control-label" for="budget-input" id="lbl-budget">3. Бюджет</label>
+            <div class="budget-input-wrap">
+              <input
+                type="number"
+                id="budget-input"
+                class="budget-number"
+                min="45000"
+                max="1200000"
+                step="5000"
+                value="160000"
+                inputmode="numeric"
+              >
+              <span class="currency-unit" aria-hidden="true">₽</span>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            id="budget-slider"
+            class="budget-slider"
+            min="50000"
+            max="450000"
+            step="5000"
+            value="160000"
+            aria-label="Ползунок бюджета в рублях"
+          >
+
+          <div class="preset-row" aria-label="Быстрый выбор бюджета">
+            <button type="button" class="chip-btn" data-budget="85000">85к</button>
+            <button type="button" class="chip-btn" data-budget="120000">120к</button>
+            <button type="button" class="chip-btn is-active" data-budget="160000">160к</button>
+            <button type="button" class="chip-btn" data-budget="220000">220к</button>
+            <button type="button" class="chip-btn" data-budget="300000">300к</button>
+            <button type="button" class="chip-btn" data-budget="400000">400к</button>
+          </div>
+
+          <label class="toggle-row">
+            <input type="checkbox" id="opt-include-delivery">
+            <span class="toggle-track" aria-hidden="true"></span>
+            <span class="toggle-text">Включить доставку в бюджет</span>
+          </label>
+        </section>
+
+        <!-- 4. Город доставки (все 1 134 города РФ) -->
+        <section class="control-block" aria-labelledby="lbl-city">
+          <div class="control-head-row">
+            <h2 class="control-label" id="lbl-city">4. Город доставки (РФ)</h2>
+            <span class="city-count-hint" id="total-cities-hint">1 134 города</span>
+          </div>
+          <button type="button" class="city-picker-card" id="sidebar-city-btn" aria-haspopup="dialog">
+            <div class="city-picker-main">
+              <span class="city-picker-name" id="sidebar-city-name">Каменск-Уральский</span>
+              <span class="city-picker-region" id="sidebar-city-region">Свердловская область</span>
+            </div>
+            <div class="city-picker-right">
+              <span class="city-picker-cost" id="sidebar-city-cost">~1 800 ₽</span>
+              <span class="city-picker-days" id="sidebar-city-days">3–5 дн.</span>
+            </div>
+          </button>
+        </section>
+
+        <!-- 5. Магазины -->
+        <section class="control-block" aria-labelledby="lbl-stores">
+          <div class="control-head-row">
+            <h2 class="control-label" id="lbl-stores">5. Магазины</h2>
+            <button type="button" class="text-link-btn" id="inline-stores-btn">Обновить цены</button>
+          </div>
+          <div class="store-filter-grid" id="store-filter-list" role="radiogroup" aria-labelledby="lbl-stores">
+            <button type="button" class="store-chip is-active" data-store="all" role="radio" aria-checked="true">
+              <span>Все магазины</span>
+              <span class="store-chip-meta">117</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 6. Тонкая настройка железа -->
+        <details class="adv-details" id="adv-details">
+          <summary class="adv-summary">
+            <span class="adv-summary-title">
+              <span>Тонкая настройка железа</span>
+              <span class="filter-count-pill is-hidden" id="adv-filter-badge">0</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="m6 9 6 6 6-6"/>
+            </svg>
+          </summary>
+          <div class="adv-body">
+            <div>
+              <span class="sub-label">Процессор (CPU)</span>
+              <div class="seg-control" role="radiogroup" aria-label="Производитель процессора">
+                <button type="button" class="seg-btn is-active" data-cpu-brand="any" role="radio" aria-checked="true">Любой</button>
+                <button type="button" class="seg-btn" data-cpu-brand="amd" role="radio" aria-checked="false">AMD</button>
+                <button type="button" class="seg-btn" data-cpu-brand="intel" role="radio" aria-checked="false">Intel</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="sub-label">Видеокарта (GPU)</span>
+              <div class="seg-control" role="radiogroup" aria-label="Производитель видеокарты">
+                <button type="button" class="seg-btn is-active" data-gpu-brand="any" role="radio" aria-checked="true">Любая</button>
+                <button type="button" class="seg-btn" data-gpu-brand="nvidia" role="radio" aria-checked="false">NVIDIA</button>
+                <button type="button" class="seg-btn" data-gpu-brand="amd" role="radio" aria-checked="false">Radeon</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="sub-label">Тип оперативной памяти</span>
+              <div class="seg-control" role="radiogroup" aria-label="Поколение ОЗУ">
+                <button type="button" class="seg-btn is-active" data-ram-type="any" role="radio" aria-checked="true">Авто</button>
+                <button type="button" class="seg-btn" data-ram-type="ddr5" role="radio" aria-checked="false">DDR5</button>
+                <button type="button" class="seg-btn" data-ram-type="ddr4" role="radio" aria-checked="false">DDR4</button>
+              </div>
+            </div>
+
+            <div class="adv-two-col">
+              <div>
+                <label class="sub-label" for="opt-ram-gb">Мин. ОЗУ</label>
+                <select id="opt-ram-gb" class="field-select">
+                  <option value="0">Авто</option>
+                  <option value="16">От 16 ГБ</option>
+                  <option value="32">От 32 ГБ</option>
+                  <option value="48">От 48 ГБ</option>
+                  <option value="64">От 64 ГБ</option>
+                </select>
+              </div>
+              <div>
+                <label class="sub-label" for="opt-ssd">Мин. SSD</label>
+                <select id="opt-ssd" class="field-select">
+                  <option value="0">Авто</option>
+                  <option value="500">От 500 ГБ</option>
+                  <option value="1000">От 1 ТБ</option>
+                  <option value="2000">От 2 ТБ</option>
+                  <option value="4000">От 4 ТБ</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <span class="sub-label">Форм-фактор платы и корпуса</span>
+              <div class="seg-control" role="radiogroup" aria-label="Форм-фактор">
+                <button type="button" class="seg-btn is-active" data-ff="any" role="radio" aria-checked="true">Любой</button>
+                <button type="button" class="seg-btn" data-ff="matx" role="radio" aria-checked="false">Компакт mATX</button>
+                <button type="button" class="seg-btn" data-ff="atx" role="radio" aria-checked="false">Полный ATX</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="sub-label">Охлаждение процессора</span>
+              <div class="seg-control" role="radiogroup" aria-label="Тип охлаждения">
+                <button type="button" class="seg-btn is-active" data-cooler="any" role="radio" aria-checked="true">Авто</button>
+                <button type="button" class="seg-btn" data-cooler="air" role="radio" aria-checked="false">Воздух</button>
+                <button type="button" class="seg-btn" data-cooler="aio" role="radio" aria-checked="false">СЖО</button>
+              </div>
+            </div>
+
+            <label class="toggle-row">
+              <input type="checkbox" id="opt-wifi">
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-text">Встроенный Wi-Fi на плате</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="opt-quiet">
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-text">Максимально тихая сборка</span>
+            </label>
+
+            <button type="button" class="btn-secondary btn-sm is-hidden" id="reset-filters-btn">Сбросить тонкие фильтры</button>
+          </div>
+        </details>
+
+        <div class="pinned-bar is-hidden" id="pinned-bar">
+          <div class="pinned-bar-info">
+            <span class="pinned-bar-title" id="pinned-bar-title">Закреплено: 0</span>
+            <span class="pinned-bar-sub">Остальные детали подбираются вокруг них</span>
+          </div>
+          <button type="button" class="text-link-btn" id="clear-pins-btn">Сбросить</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="workspace" id="main-content" tabindex="-1">
+      <section class="variants-section" aria-label="Варианты сборки">
+        <div class="variants-top-bar">
+          <span class="variants-kicker">Автоподбор сразу в 3 вариантах</span>
+          <button type="button" class="text-link-btn" id="open-compare-btn" aria-haspopup="dialog">Сравнить все 3 варианта</button>
+        </div>
+        <div class="variant-grid" id="variant-tabs" role="tablist" aria-label="Выбор варианта сборки">
+          <button type="button" class="variant-card is-active" data-mode="value" role="tab" aria-selected="true">
+            <div class="variant-top">
+              <span class="variant-title">Оптимальная</span>
+              <span class="variant-balance" id="var-bal-value">—</span>
+            </div>
+            <div class="variant-price" id="var-price-value">—</div>
+            <div class="variant-meta" id="var-meta-value">Загрузка цен...</div>
+          </button>
+
+          <button type="button" class="variant-card" data-mode="max_perf" role="tab" aria-selected="false">
+            <div class="variant-top">
+              <span class="variant-title">Максимальная</span>
+              <span class="variant-balance" id="var-bal-max_perf">—</span>
+            </div>
+            <div class="variant-price" id="var-price-max_perf">—</div>
+            <div class="variant-meta" id="var-meta-max_perf">Загрузка цен...</div>
+          </button>
+
+          <button type="button" class="variant-card" data-mode="quiet_upgrade" role="tab" aria-selected="false">
+            <div class="variant-top">
+              <span class="variant-title">Тихая с запасом</span>
+              <span class="variant-balance" id="var-bal-quiet_upgrade">—</span>
+            </div>
+            <div class="variant-price" id="var-price-quiet_upgrade">—</div>
+            <div class="variant-meta" id="var-meta-quiet_upgrade">Загрузка цен...</div>
+          </button>
+        </div>
+      </section>
+
+      <div class="custom-banner is-hidden" id="custom-banner" role="status">
+        <div class="custom-banner-text">
+          <strong>Своя конфигурация:</strong> вы вручную заменили часть комплектующих. Совместимость, доставка и цены пересчитаны в реальном времени.
+        </div>
+        <button type="button" class="btn-secondary btn-sm" id="reset-custom-btn">Вернуть автоподбор</button>
+      </div>
+
+      <div class="empty-state is-hidden" id="empty-state" role="alert">
+        <h2 class="empty-title" id="empty-title">Под эти условия сборка не найдена</h2>
+        <p class="empty-desc" id="empty-desc"></p>
+        <div class="empty-actions">
+          <button type="button" class="btn-primary" id="empty-reset-filters-btn">Сбросить фильтры железа</button>
+          <button type="button" class="btn-secondary" id="empty-relax-store-btn">Искать во всех магазинах</button>
+          <button type="button" class="btn-secondary" id="empty-raise-budget-btn">Увеличить бюджет (+25 000 ₽)</button>
+        </div>
+      </div>
+
+      <div id="build-content">
+        <section class="hero-card" aria-label="Итог сборки и доставка">
+          <div class="hero-main">
+            <div class="hero-price-col">
+              <div class="hero-eyebrow" id="hero-mode-subtitle">Лучшее соотношение производительности и цены</div>
+              <div class="hero-price-row">
+                <span class="hero-total" id="hero-total-price">—</span>
+                <span class="budget-delta-pill" id="hero-budget-delta"></span>
+              </div>
+              <div class="hero-delivery-strip" id="hero-delivery-strip"></div>
+              <div class="hero-facts" id="hero-facts"></div>
+            </div>
+
+            <div class="hero-cta-col">
+              <button type="button" class="btn-primary" id="hero-cart-btn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M6 6h15l-1.5 9h-12z"/>
+                  <path d="M6 6 5 3H2"/>
+                  <circle cx="9.5" cy="20" r="1.5"/>
+                  <circle cx="17.5" cy="20" r="1.5"/>
+                </svg>
+                <span>Список покупок</span>
+              </button>
+              <button type="button" class="btn-secondary" id="hero-map-btn" title="Показать все комплектующие сборки на карте города">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M12 22s7-5.5 7-12a7 7 0 1 0-14 0c0 6.5 7 12 7 12z"/>
+                  <circle cx="12" cy="10" r="2.5"/>
+                </svg>
+                <span>Карта сборки</span>
+              </button>
+              <button type="button" class="btn-secondary" id="hero-save-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M19 21 12 16 5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+                </svg>
+                <span>Сохранить</span>
+              </button>
+              <button type="button" class="btn-secondary" id="hero-copy-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <span>Текст</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="budget-bar-block">
+            <div class="stacked-bar" id="budget-stacked-bar" aria-label="Распределение бюджета по комплектующим"></div>
+            <div class="stacked-legend" id="budget-stacked-legend"></div>
+          </div>
+        </section>
+
+        <section class="issues-container is-hidden" id="issues-container" aria-label="Предупреждения совместимости"></section>
+
+        <section class="health-card" aria-labelledby="health-heading">
+          <div class="section-head">
+            <h2 class="section-title" id="health-heading">Проверка совместимости, питания и шума</h2>
+            <div class="health-badges-row">
+              <span class="power-badge" id="health-power-badge">—</span>
+              <span class="health-score-badge" id="health-balance-badge">Баланс — / 100</span>
+            </div>
+          </div>
+          <div class="health-grid" id="health-grid"></div>
+        </section>
+
+        <section class="parts-section" aria-labelledby="parts-heading">
+          <div class="section-head parts-section-head">
+            <div>
+              <h2 class="section-title" id="parts-heading">Комплектующие и проверенные цены</h2>
+              <p class="section-sub">Можно переключить магазин прямо в строке (доставка пересчитается автоматически), закрепить деталь или заменить на любую совместимую.</p>
+            </div>
+            <span class="verified-stamp" id="parts-verified-stamp"></span>
+          </div>
+
+          <div class="parts-list" id="parts-list"></div>
+        </section>
+
+        <section class="perf-card" aria-labelledby="perf-heading">
+          <div class="perf-header">
+            <div>
+              <h2 class="section-title" id="perf-heading">Производительность сборки</h2>
+              <p class="section-sub" id="perf-headline">Расчёт по связке CPU + GPU, объёму VRAM, двухканалу ОЗУ и пропускной способности памяти</p>
+            </div>
+            <div class="perf-tabs" role="tablist" aria-label="Разделы производительности">
+              <button type="button" class="perf-tab is-active" data-perf-tab="games" role="tab" aria-selected="true">Игры (FPS)</button>
+              <button type="button" class="perf-tab" data-perf-tab="llm" role="tab" aria-selected="false">Нейросети</button>
+              <button type="button" class="perf-tab" data-perf-tab="synth" role="tab" aria-selected="false">Бенчмарки</button>
+            </div>
+          </div>
+
+          <div class="perf-panel" id="perf-panel-games" role="tabpanel">
+            <div class="fps-toolbar">
+              <div class="fps-res-group" role="radiogroup" aria-label="Разрешение теста игр">
+                <button type="button" class="mini-seg" data-bench-res="1080p" role="radio" aria-checked="false">1080p</button>
+                <button type="button" class="mini-seg is-active" data-bench-res="1440p" role="radio" aria-checked="true">1440p</button>
+                <button type="button" class="mini-seg" data-bench-res="4k" role="radio" aria-checked="false">4K</button>
+              </div>
+              <label class="toggle-inline">
+                <input type="checkbox" id="bench-upscale-toggle">
+                <span class="toggle-track" aria-hidden="true"></span>
+                <span>С учётом DLSS / FSR Quality</span>
+              </label>
+              <div class="fps-summary-pills" id="fps-summary-pills"></div>
+            </div>
+            <div class="fps-table-wrap">
+              <table class="data-table" id="fps-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Игра и пресет</th>
+                    <th scope="col">Средний FPS (±7%)</th>
+                    <th scope="col">1% Low</th>
+                    <th scope="col">Баланс нагрузки</th>
+                  </tr>
+                </thead>
+                <tbody id="fps-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="perf-panel is-hidden" id="perf-panel-llm" role="tabpanel">
+            <div class="llm-sdxl-strip" id="llm-sdxl-strip"></div>
+            <div class="llm-grid" id="llm-grid"></div>
+          </div>
+
+          <div class="perf-panel is-hidden" id="perf-panel-synth" role="tabpanel">
+            <div class="synth-grid" id="synth-grid"></div>
+            <p class="methodology-note" id="methodology-note"></p>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- VIEW 2: Unified Multi-Category Super-Filter Catalog & Smart Search -->
+  <section class="platform-shell is-hidden" id="view-catalog" aria-label="Каталог и супер-фильтр техники">
+    <div class="cat-tree-wrap">
+      <div class="cat-groups-row" id="catalog-cat-groups" role="tablist" aria-label="Разделы каталога"></div>
+      <div class="cat-top-strip" id="catalog-cat-chips" role="tablist" aria-label="Категории каталога"></div>
+    </div>
+
+    <div class="catalog-layout">
+      <aside class="catalog-sidebar" aria-label="Супер-фильтр характеристик">
+        <div class="sidebar-card">
+          <div class="sidebar-head">
+            <h2 class="page-title">Супер-фильтр</h2>
+            <button type="button" class="text-link-btn" id="cat-reset-filters-btn">Сбросить</button>
+          </div>
+
+          <div class="control-block">
+            <label class="control-label" for="cat-search-input">Быстрый фильтр</label>
+            <input type="search" id="cat-search-input" class="search-input" placeholder="Например: 27 ips 144, rtx 5070, 32гб...">
+            <div class="parsed-query-hint is-hidden" id="cat-parsed-hint"></div>
+          </div>
+
+          <div class="control-block">
+            <span class="control-label">Цена (₽)</span>
+            <div class="price-range-row">
+              <input type="number" id="cat-min-price" class="field-select" placeholder="От" min="0" step="1000">
+              <input type="number" id="cat-max-price" class="field-select" placeholder="До" min="0" step="1000">
+            </div>
+            <label class="toggle-row">
+              <input type="checkbox" id="cat-only-deals">
+              <span class="toggle-track" aria-hidden="true"></span>
+              <span class="toggle-text">Только выгодные цены / скидки</span>
+            </label>
+          </div>
+
+          <!-- Dynamic category-specific normalized facets -->
+          <div class="control-block" id="cat-dynamic-facets"></div>
+
+          <div class="control-block">
+            <span class="control-label">Бренд</span>
+            <div class="brand-chips-wrap" id="cat-brand-chips"></div>
+          </div>
+        </div>
+      </aside>
+
+      <div class="catalog-main">
+        <div class="catalog-toolbar">
+          <div class="catalog-result-meta" id="cat-result-meta">Загрузка каталога...</div>
+          <div class="catalog-toolbar-right">
+            <select id="cat-sort-select" class="field-select" aria-label="Сортировка каталога">
+              <option value="value_desc">Лучше цена / мощность</option>
+              <option value="price_asc">Сначала дешевле</option>
+              <option value="price_desc">Сначала дороже</option>
+              <option value="score_desc">Сначала мощнее</option>
+              <option value="deal_desc">Максимум выгоды</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="catalog-grid" id="catalog-grid"></div>
+        <div class="catalog-pager is-hidden" id="catalog-pager">
+          <button type="button" class="btn-secondary" id="cat-load-more-btn">Показать ещё</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 3: Real Price History & Live Deals Feed -->
+  <section class="platform-shell is-hidden" id="view-deals" aria-label="Лента реальных скидок и падений цен">
+    <div class="section-hero-card">
+      <div>
+        <h1 class="page-title">Реальные скидки и падения цен</h1>
+        <p class="section-sub">Без нарисованных скидок: только подтверждённые снижения по дневной истории в D1, реальная разница между магазинами РФ и лидеры по цене за мощность.</p>
+      </div>
+      <div class="deals-kpi-row" id="deals-kpi-row"></div>
+    </div>
+
+    <div class="deals-filter-bar">
+      <div class="seg-control deals-type-seg" role="tablist" aria-label="Тип выгоды">
+        <button type="button" class="seg-btn is-active" data-deal-type="all">Все выгодные</button>
+        <button type="button" class="seg-btn" data-deal-type="history_drop">Падение цены</button>
+        <button type="button" class="seg-btn" data-deal-type="store_spread">Дешевле конкурентов</button>
+        <button type="button" class="seg-btn" data-deal-type="value_leader">Топ цена / мощность</button>
+      </div>
+      <select id="deals-min-disc" class="field-select" aria-label="Минимальная выгода">
+        <option value="0">Любая выгода</option>
+        <option value="5">От −5%</option>
+        <option value="10">От −10%</option>
+        <option value="15">От −15%</option>
+      </select>
+    </div>
+
+    <div class="cat-top-strip deals-cat-strip" id="deals-cat-chips" role="tablist" aria-label="Категории скидок"></div>
+
+    <div class="deals-grid" id="deals-grid"></div>
+  </section>
+
+  <!-- VIEW 3B: "Check Before Buying" Marketplace Link & Price Auditor -->
+  <section class="platform-shell is-hidden" id="view-audit" aria-label="Проверка цены перед покупкой">
+    <div class="section-hero-card">
+      <div>
+        <h1 class="page-title">Проверь цену перед покупкой</h1>
+        <p class="section-sub">Вставьте ссылку с Ozon, Яндекс Маркета, DNS, Wildberries, Ситилинка, Авито — или просто название модели. Мгновенно проверим переплату, инженерные «красные флаги» и покажем более выгодные альтернативы.</p>
+      </div>
+    </div>
+
+    <div class="sniper-create-card audit-form-card">
+      <div class="audit-form-grid">
+        <div>
+          <label class="sub-label" for="audit-input">Ссылка с маркетплейса или название товара</label>
+          <input type="search" id="audit-input" class="search-input" placeholder="Например: https://www.ozon.ru/product/videokarta-rtx-5060-ti... или iPhone 16 128GB">
+        </div>
+        <div>
+          <label class="sub-label" for="audit-price-input">Цена продавца (₽, опционально)</label>
+          <input type="number" id="audit-price-input" class="search-input" placeholder="Например: 72000" min="100" step="100">
+        </div>
+        <div class="sniper-submit-col">
+          <button type="button" class="btn-primary" id="audit-submit-btn">Проверить цену</button>
+        </div>
+      </div>
+      <div class="audit-examples-row">
+        <span class="sub-label" style="margin:0">Примеры:</span>
+        <button type="button" class="chip-btn" data-audit-example="RTX 5060 Ti 16GB" data-audit-price="72000">RTX 5060 Ti за 72 000 ₽</button>
+        <button type="button" class="chip-btn" data-audit-example="Ryzen 5 7500F" data-audit-price="18500">Ryzen 5 7500F за 18 500 ₽</button>
+        <button type="button" class="chip-btn" data-audit-example="iPhone 16 128" data-audit-price="89990">iPhone 16 за 89 990 ₽</button>
+        <button type="button" class="chip-btn" data-audit-example="https://www.ozon.ru/product/monitor-lg-27-ips-144hz-1234567/" data-audit-price="32000">Ссылка Ozon: монитор LG 27"</button>
+      </div>
+    </div>
+
+    <div id="audit-result-box"></div>
+  </section>
+
+  <!-- VIEW 4: Side-by-Side Comparison Matrix ("Only Differences") -->
+  <section class="platform-shell is-hidden" id="view-compare" aria-label="Сравнение моделей бок-о-бок">
+    <div class="section-hero-card">
+      <div>
+        <h1 class="page-title">Честное сравнение моделей</h1>
+        <p class="section-sub">Добавляйте любые 2–6 товаров из каталога, поиска или конфигуратора ПК — лучшие показатели в каждой строке подсвечиваются автоматически.</p>
+      </div>
+      <div class="compare-top-controls">
+        <label class="toggle-inline">
+          <input type="checkbox" id="compare-only-diff-toggle">
+          <span class="toggle-track" aria-hidden="true"></span>
+          <span>Показать только отличия</span>
+        </label>
+        <button type="button" class="btn-secondary btn-sm" id="compare-clear-btn">Очистить список</button>
+      </div>
+    </div>
+
+    <div id="compare-view-body"></div>
+  </section>
+
+  <!-- VIEW 5: Price Sniper & Telegram Watchlist -->
+  <section class="platform-shell is-hidden" id="view-sniper" aria-label="Снайпер цен и отслеживание в Telegram">
+    <div class="section-hero-card">
+      <div>
+        <h1 class="page-title">Снайпер цен · Уведомления о падении</h1>
+        <p class="section-sub">Задайте желаемую цену на любой товар — Cloudflare Cron автоматически проверяет магазины каждые 6 часов, фиксирует историю и присылает уведомление при достижении цели.</p>
+      </div>
+      <div class="sniper-status-pill" id="sniper-tg-status">Cloudflare D1 · Проверка каждые 6 часов</div>
+    </div>
+
+    <div class="sniper-create-card">
+      <h2 class="section-title">Добавить товар в отслеживание</h2>
+      <div class="sniper-form-grid">
+        <div class="sniper-picker-wrap">
+          <label class="sub-label" for="sniper-item-search">Товар из каталога</label>
+          <input type="search" id="sniper-item-search" class="search-input" placeholder="Начните вводить модель (например: RTX 5070, 7500F, монитор LG)..." autocomplete="off">
+          <input type="hidden" id="sniper-selected-item-id">
+          <div class="sniper-suggest-list is-hidden" id="sniper-suggest-list"></div>
+        </div>
+        <div>
+          <label class="sub-label" for="sniper-target-price">Желаемая цена (₽)</label>
+          <input type="number" id="sniper-target-price" class="search-input" placeholder="Например: 55000" min="100" step="100">
+        </div>
+        <div>
+          <label class="sub-label" for="sniper-contact">Telegram Chat ID или @username (опционально)</label>
+          <input type="text" id="sniper-contact" class="search-input" placeholder="Например: 123456789 или @name">
+        </div>
+        <div class="sniper-submit-col">
+          <button type="button" class="btn-primary" id="sniper-submit-btn">Следить за ценой</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sniper-alerts-list" id="sniper-alerts-list"></div>
+  </section>
+
+  <!-- VIEW 6: Virtual Garage, Favorites, Recent & Bundle Compatibility Checker -->
+  <section class="platform-shell is-hidden" id="view-garage" aria-label="Мой гараж, Избранное и Проверка связки">
+    <div class="section-hero-card">
+      <div>
+        <h1 class="page-title">Мой гараж, Избранное и Связка устройств</h1>
+        <p class="section-sub">Ведите учёт своей техники с обратным отсчётом гарантии, получайте расчёт осмысленного апгрейда и проверяйте совместимость связки (ПК/ноутбук + монитор + периферия).</p>
+      </div>
+      <div class="seg-control garage-subtabs" role="tablist" aria-label="Подразделы гаража">
+        <button type="button" class="seg-btn is-active" data-garage-tab="garage">Гараж техники</button>
+        <button type="button" class="seg-btn" data-garage-tab="favorites">Избранное <span id="fav-sub-cnt">0</span></button>
+        <button type="button" class="seg-btn" data-garage-tab="recent">Недавние</button>
+        <button type="button" class="seg-btn" data-garage-tab="bundle">Проверка связки</button>
+      </div>
+    </div>
+
+    <!-- Sub-panel 1: Virtual Garage -->
+    <div id="garage-panel-garage">
+      <div class="sniper-create-card">
+        <h2 class="section-title">Добавить своё устройство в гараж</h2>
+        <div class="garage-form-grid">
+          <div class="sniper-picker-wrap">
+            <label class="sub-label" for="garage-name-input">Модель устройства (поиск или своё название)</label>
+            <input type="search" id="garage-name-input" class="search-input" placeholder="Например: RTX 3060, Ryzen 5600, iPhone 13..." autocomplete="off">
+            <input type="hidden" id="garage-item-id">
+            <div class="sniper-suggest-list is-hidden" id="garage-suggest-list"></div>
+          </div>
+          <div>
+            <label class="sub-label" for="garage-cat-select">Категория</label>
+            <select id="garage-cat-select" class="field-select">
+              <option value="gpu">Видеокарта</option>
+              <option value="cpu">Процессор</option>
+              <option value="monitor">Монитор</option>
+              <option value="laptop">Ноутбук</option>
+              <option value="smartphone">Смартфон</option>
+              <option value="tv">Телевизор</option>
+              <option value="tablet">Планшет</option>
+              <option value="ssd">SSD</option>
+              <option value="ram">ОЗУ</option>
+              <option value="psu">Блок питания</option>
+              <option value="headset">Наушники</option>
+              <option value="keyboard">Клавиатура</option>
+              <option value="mouse">Мышь</option>
+            </select>
+          </div>
+          <div>
+            <label class="sub-label" for="garage-date-input">Дата покупки</label>
+            <input type="date" id="garage-date-input" class="search-input">
+          </div>
+          <div>
+            <label class="sub-label" for="garage-price-input">Цена покупки (₽)</label>
+            <input type="number" id="garage-price-input" class="search-input" placeholder="45000" min="0" step="100">
+          </div>
+          <div>
+            <label class="sub-label" for="garage-warranty-input">Гарантия (мес.)</label>
+            <input type="number" id="garage-warranty-input" class="search-input" value="12" min="0" max="120">
+          </div>
+          <div class="sniper-submit-col">
+            <button type="button" class="btn-primary" id="garage-add-btn">Добавить</button>
+          </div>
+        </div>
+      </div>
+      <div id="garage-items-list" class="garage-list"></div>
+    </div>
+
+    <!-- Sub-panel 2: Favorites -->
+    <div id="garage-panel-favorites" class="is-hidden">
+      <div id="favorites-grid" class="catalog-grid"></div>
+    </div>
+
+    <!-- Sub-panel 3: Recently Viewed -->
+    <div id="garage-panel-recent" class="is-hidden">
+      <div id="recent-grid" class="catalog-grid"></div>
+    </div>
+
+    <!-- Sub-panel 4: Bundle Compatibility Checker -->
+    <div id="garage-panel-bundle" class="is-hidden">
+      <div class="sniper-create-card">
+        <h2 class="section-title">Универсальная проверка связки устройств</h2>
+        <p class="section-sub">Добавьте 2–6 устройств (например, видеокарту или ноутбук + монитор + наушники/мышь) — проверим баланс разрешения/Гц, USB-C, DisplayPort и интерфейсы.</p>
+        <div class="bundle-picker-row">
+          <div class="sniper-picker-wrap" style="flex:1">
+            <input type="search" id="bundle-search-input" class="search-input" placeholder="Добавить устройство: RTX 5070, монитор 27 144, ноутбук, мышь..." autocomplete="off">
+            <div class="sniper-suggest-list is-hidden" id="bundle-suggest-list"></div>
+          </div>
+          <button type="button" class="btn-primary" id="bundle-run-btn">Проверить связку</button>
+          <button type="button" class="btn-secondary" id="bundle-clear-btn">Очистить</button>
+        </div>
+        <div class="bundle-chips-row" id="bundle-selected-chips"></div>
+      </div>
+      <div id="bundle-result-box"></div>
+    </div>
+  </section>
+
+  <!-- Floating Comparison Tray -->
+  <div class="compare-tray is-hidden" id="compare-tray" role="region" aria-label="Панель сравнения">
+    <div class="compare-tray-items" id="compare-tray-items"></div>
+    <div class="compare-tray-actions">
+      <button type="button" class="btn-primary btn-sm" id="compare-tray-go-btn">Сравнить</button>
+      <button type="button" class="btn-secondary btn-sm" id="compare-tray-clear-btn">Сбросить</button>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p>КОНФИГ v4 работает на Cloudflare Workers + D1. В базе 5 800+ реальных товаров из CompDay, KNS (11 городов бесплатного самовывоза), Регард, 28bit, ОЛДИ и партнёрских YML-фидов. Интерактивная карта и доставка работают для всех 1 134 городов РФ.</p>
+      <p>Точный тариф доставки подтверждается при оформлении заказа. Кнопки «Ozon / DNS / Яндекс Маркет / Авито» и раздел «Проверить цену» помогают мгновенно сверить модель без переплат.</p>
+    </div>
+  </footer>
+
+  <!-- Dialog 1: All-Russia City Picker (1,134 cities) -->
+  <dialog id="city-dialog" class="modal" closedby="any" aria-labelledby="city-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="city-dialog-title">Выбор города России</h2>
+        <p class="modal-sub">Поиск по всем 1 134 городам и регионам РФ с расчётом стоимости и сроков доставки</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="city-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-toolbar city-toolbar">
+      <input type="search" id="city-search-input" class="search-input" placeholder="Введите город или область (например: Каменск, Сочи, Владивосток, Якутия)..." autocomplete="off">
+    </div>
+    <div class="modal-body">
+      <div class="popular-cities-row" id="popular-cities-chips"></div>
+      <div class="city-results-list" id="city-results-list"></div>
+    </div>
+  </dialog>
+
+  <!-- Dialog 2: Component Swap with Live Compatibility Pre-check -->
+  <dialog id="swap-dialog" class="modal modal-wide" closedby="any" aria-labelledby="swap-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="swap-dialog-title">Замена комплектующего</h2>
+        <p class="modal-sub" id="swap-dialog-sub">Совместимость с текущей сборкой проверяется заранее для каждой модели</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="swap-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-toolbar">
+      <input type="search" id="swap-search-input" class="search-input" placeholder="Поиск по модели, чипу, памяти или магазину...">
+      <label class="toggle-inline swap-compat-toggle">
+        <input type="checkbox" id="swap-only-compat" checked>
+        <span class="toggle-track" aria-hidden="true"></span>
+        <span>Только совместимые</span>
+      </label>
+      <select id="swap-sort-select" class="field-select swap-sort-select" aria-label="Сортировка списка">
+        <option value="price_asc">Сначала дешевле</option>
+        <option value="price_desc">Сначала дороже</option>
+        <option value="tier_desc">Сначала мощнее</option>
+      </select>
+    </div>
+    <div class="modal-body" id="swap-list"></div>
+  </dialog>
+
+  <!-- Dialog 3: Side-by-Side 3-Variant Comparison -->
+  <dialog id="compare-dialog" class="modal modal-xl" closedby="any" aria-labelledby="compare-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="compare-dialog-title">Сравнение 3 вариантов сборки</h2>
+        <p class="modal-sub">Отличающиеся позиции подсвечены — выберите подходящий вариант в 1 клик</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="compare-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="compare-dialog-body"></div>
+  </dialog>
+
+  <!-- Dialog 4: Saved Builds Manager -->
+  <dialog id="saved-dialog" class="modal" closedby="any" aria-labelledby="saved-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="saved-dialog-title">Сохранённые сборки</h2>
+        <p class="modal-sub">Хранятся локально в браузере — можно вернуться к любой сборке в 1 клик</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="saved-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-toolbar">
+      <input type="text" id="save-name-input" class="search-input" placeholder="Название текущей сборки (например: Игровой 2K для дома)">
+      <button type="button" class="btn-primary btn-sm" id="confirm-save-build-btn">Сохранить текущую</button>
+    </div>
+    <div class="modal-body" id="saved-builds-list"></div>
+  </dialog>
+
+  <!-- Dialog 5: Live Russian Stores & Sync -->
+  <dialog id="stores-dialog" class="modal modal-wide" closedby="any" aria-labelledby="stores-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="stores-dialog-title">Магазины РФ и обновление цен</h2>
+        <p class="modal-sub">Прямая проверка наличия и актуальных розничных цен без накруток</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="stores-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="sync-action-bar">
+        <div>
+          <div class="sync-status-title" id="sync-modal-status">Готово к обновлению</div>
+          <div class="sync-status-sub" id="sync-modal-timestamp">Проверка времени последнего обновления...</div>
+        </div>
+        <button type="button" class="btn-primary" id="trigger-live-sync-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+            <path d="M3 3v5h5"/>
+            <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
+            <path d="M16 16h5v5"/>
+          </svg>
+          <span id="trigger-live-sync-label">Обновить цены сейчас</span>
+        </button>
+      </div>
+
+      <h3 class="modal-section-heading">Подключённые магазины (живой каталог)</h3>
+      <div class="stores-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Магазин</th>
+              <th scope="col">Доставка</th>
+              <th scope="col">Моделей в наличии</th>
+              <th scope="col">Статус</th>
+            </tr>
+          </thead>
+          <tbody id="stores-table-body"></tbody>
+        </table>
+      </div>
+
+      <details class="modal-details" id="yandex-yml-details">
+        <summary class="adv-summary">
+          <span>Яндекс Маркет API и импорт YML-фида (Ситилинк / партнёрки)</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"/>
+          </svg>
+        </summary>
+        <div class="modal-details-body">
+          <div class="yandex-status-box" id="yandex-status-box">Загрузка статуса токена Яндекс...</div>
+          <div class="yml-upload-box">
+            <div class="yml-upload-text">
+              <strong>Загрузить свой YML / XML прайс-лист</strong>
+              <p>Если у вас есть партнёрский YML-фид (Ситилинк, Яндекс Дистрибуция, Admitad), загрузите файл — его цены сразу добавятся в сравнение.</p>
+            </div>
+            <label class="btn-secondary file-upload-label">
+              <span>Выбрать .yml / .xml</span>
+              <input type="file" id="yml-file-input" accept=".yml,.xml">
+            </label>
+          </div>
+          <div class="yml-feedback is-hidden" id="yml-feedback" role="status"></div>
+        </div>
+      </details>
+    </div>
+  </dialog>
+
+  <!-- Dialog 6: Grouped Shopping List with Per-Store Delivery Breakdown -->
+  <dialog id="cart-dialog" class="modal modal-wide" closedby="any" aria-labelledby="cart-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="cart-dialog-title">Список покупок и доставка по магазинам</h2>
+        <p class="modal-sub" id="cart-dialog-sub">Прямые ссылки на каждый товар с расчётом доставки до выбранного города</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="cart-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="cart-dialog-body"></div>
+    <div class="modal-foot">
+      <div class="cart-foot-summary" id="cart-foot-summary"></div>
+      <div class="cart-foot-actions">
+        <button type="button" class="btn-secondary" id="cart-map-btn">На карте</button>
+        <button type="button" class="btn-secondary" id="cart-print-btn">Печать / PDF</button>
+        <button type="button" class="btn-primary" id="cart-copy-btn">Скопировать список</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog 7: Full Product Profile, Price History SVG Chart, Red Flags & Quick Sniper -->
+  <dialog id="price-history-dialog" class="modal modal-xl" closedby="any" aria-labelledby="ph-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="ph-dialog-title">Карточка товара и аналитика цены</h2>
+        <p class="modal-sub" id="ph-dialog-sub">История цен, рейтинг доверия магазинов, красные флаги и альтернативы</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="price-history-dialog" aria-label="Закрыть окно">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="ph-dialog-body"></div>
+  </dialog>
+
+  <!-- Dialog 8: Interactive Store & Full-PC-Build Map (Leaflet + OpenStreetMap) -->
+  <dialog id="store-map-dialog" class="modal modal-map" closedby="any" aria-labelledby="map-dialog-title">
+    <div class="modal-head">
+      <div>
+        <h2 class="modal-title" id="map-dialog-title">Карта магазинов и пунктов выдачи</h2>
+        <p class="modal-sub" id="map-dialog-sub">Точки наличия, бесплатный самовывоз и расчёт итоговой цены с доставкой</p>
+      </div>
+      <button type="button" class="icon-btn" data-close-dialog="store-map-dialog" aria-label="Закрыть карту">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M18 6 6 18M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+    <div class="map-summary-bar" id="map-summary-bar"></div>
+    <div class="map-modal-grid">
+      <div class="map-canvas-wrap">
+        <div id="leaflet-map" class="leaflet-map-box" aria-label="Интерактивная карта магазинов"></div>
+      </div>
+      <div class="map-sidebar-list" id="map-stores-list"></div>
+    </div>
+    <div class="map-ext-footer" id="map-ext-footer"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="/app.js" defer></script>
+  <script src="/search-hub.js" defer></script>
+  <script src="/v4-features.js" defer></script>
+</body>
+</html>
