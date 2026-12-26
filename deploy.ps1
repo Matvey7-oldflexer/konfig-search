@@ -1,11 +1,11 @@
 ﻿param(
+    [switch]$DryRun,
     [switch]$SkipTypecheck,
     [switch]$RunMigrations,
-    [switch]$RefreshCatalog,
     [switch]$NoPause
 )
 
-$ErrorActionPreference = "Continue"
+$ErrorActionPreference = "Stop"
 if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -ErrorAction SilentlyContinue) {
     $PSNativeCommandUseErrorActionPreference = $false
 }
@@ -33,62 +33,86 @@ function Import-WindowsSystemProxy {
     } catch {}
 }
 
+function Assert-LastExit([string]$StepName) {
+    if ($LASTEXITCODE -ne 0) {
+        throw "Step failed ($StepName) with exit code $LASTEXITCODE"
+    }
+}
+
 $scriptExitCode = 0
 $scriptDir = if ($PSScriptRoot) { $PSScriptRoot } else { Split-Path -Parent $MyInvocation.MyCommand.Path }
 Push-Location $scriptDir
 try {
-    do {
-        Write-Host "=== KONFIG — Cloudflare Workers + D1 + Assets Deploy ===" -ForegroundColor Cyan
+    Write-Host "=== KONFIG v4.5 — Pre-Release Verification & Cloudflare Workers Deploy ===" -ForegroundColor Cyan
+    if (-not $DryRun) {
         Import-WindowsSystemProxy
+    }
 
-        $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
-        if (-not $nodeCmd) {
-            Write-Host "ERROR: Node.js not found." -ForegroundColor Red
-            $scriptExitCode = 1; break
-        }
-        $nodeExe = $nodeCmd.Source
-        $wranglerJs = Join-Path $scriptDir "node_modules\wrangler\bin\wrangler.js"
-        if (-not (Test-Path $wranglerJs)) {
-            Write-Host "[0/4] Installing dependencies..." -ForegroundColor Yellow
-            & npm.cmd install | Out-Host
-            if ($LASTEXITCODE -ne 0) { $scriptExitCode = 1; break }
-        }
+    $nodeCmd = Get-Command node -ErrorAction Stop
+    $nodeExe = $nodeCmd.Source
+    $wranglerJs = Join-Path $scriptDir "node_modules\wrangler\bin\wrangler.js"
+    $retryPreload = Join-Path $scriptDir "scripts\cf-fetch-retry.cjs"
+    $wranglerNodePrefix = if (Test-Path $retryPreload) { @("--require", $retryPreload, $wranglerJs) } else { @($wranglerJs) }
+    if (-not (Test-Path $wranglerJs)) {
+        Write-Host "[0/5] Installing npm dependencies (npm ci)..." -ForegroundColor Yellow
+        & npm.cmd ci | Out-Host
+        Assert-LastExit "npm ci"
+    }
 
-        Write-Host "`n[1/4] Checking Cloudflare authentication..." -ForegroundColor Yellow
-        & $nodeExe $wranglerJs whoami | Out-Host
+    Write-Host "`n[1/5] Static JS syntax, TypeScript typecheck & Vitest..." -ForegroundColor Yellow
+    Get-ChildItem -Path (Join-Path $scriptDir "static") -Filter "*.js" | ForEach-Object {
+        & $nodeExe --check $_.FullName | Out-Host
+        Assert-LastExit "node --check $($_.Name)"
+    }
+    if (-not $SkipTypecheck) {
+        & npm.cmd run typecheck | Out-Host
+        Assert-LastExit "npm run typecheck"
+    }
+    & npm.cmd test | Out-Host
+    Assert-LastExit "npm test"
+
+    Write-Host "`n[2/5] Python unit tests & fresh SQLite migration bootstrap check..." -ForegroundColor Yellow
+    & python -B -m unittest discover -s tests -v | Out-Host
+    Assert-LastExit "python unittest"
+    & python scripts/verify_fresh_db.py | Out-Host
+    Assert-LastExit "verify_fresh_db.py"
+
+    Write-Host "`n[3/5] Wrangler bundle dry-run..." -ForegroundColor Yellow
+    & $nodeExe $wranglerJs deploy --dry-run | Out-Host
+    Assert-LastExit "wrangler deploy --dry-run"
+
+    if ($DryRun) {
+        Write-Host "`n[DRY-RUN] All verification & bundle gates PASSED. Remote deploy skipped." -ForegroundColor Green
+    } else {
+        Write-Host "`n[4/5] Checking Cloudflare authentication..." -ForegroundColor Yellow
+        $wWho = @($wranglerNodePrefix + @("whoami"))
+        & $nodeExe @wWho | Out-Host
         if ($LASTEXITCODE -ne 0) {
             Write-Host "Not authenticated. Running wrangler login..." -ForegroundColor Magenta
-            & $nodeExe $wranglerJs login | Out-Host
-            if ($LASTEXITCODE -ne 0) { $scriptExitCode = 1; break }
-        }
-
-        if ($RefreshCatalog) {
-            Write-Host "`n[Extra] Refreshing live catalog & D1 seed..." -ForegroundColor Yellow
-            & python scripts/build_live_catalog.py | Out-Host
-            & python scripts/generate_d1_seed.py | Out-Host
-            $RunMigrations = $true
-        }
-
-        if (-not $SkipTypecheck) {
-            Write-Host "`n[2/4] Running TypeScript check & tests..." -ForegroundColor Yellow
-            & npm.cmd run typecheck | Out-Host
-            if ($LASTEXITCODE -ne 0) { $scriptExitCode = 1; break }
+            $wLogin = @($wranglerNodePrefix + @("login"))
+            & $nodeExe @wLogin | Out-Host
+            Assert-LastExit "wrangler login"
         }
 
         if ($RunMigrations) {
-            Write-Host "`n[Extra] Applying remote D1 migrations (konfig-db)..." -ForegroundColor Yellow
-            & $nodeExe $wranglerJs d1 migrations apply konfig-db --remote -y | Out-Host
-            if ($LASTEXITCODE -ne 0) { $scriptExitCode = 1; break }
+            Write-Host "`n[4b/5] Applying remote D1 migrations (konfig-db)..." -ForegroundColor Yellow
+            $wMig = @($wranglerNodePrefix + @("d1", "migrations", "apply", "konfig-db", "--remote", "-y"))
+            & $nodeExe @wMig | Out-Host
+            Assert-LastExit "wrangler d1 migrations apply --remote"
         }
 
-        Write-Host "`n[3/4] Deploying Worker & Static Assets to Cloudflare..." -ForegroundColor Yellow
-        & $nodeExe $wranglerJs deploy | Out-Host
-        if ($LASTEXITCODE -ne 0) { $scriptExitCode = 1; break }
+        Write-Host "`n[5/5] Deploying Worker & Static Assets to Cloudflare..." -ForegroundColor Yellow
+        $wDep = @($wranglerNodePrefix + @("deploy"))
+        & $nodeExe @wDep | Out-Host
+        Assert-LastExit "wrangler deploy"
 
-        Write-Host "`n[4/4] DONE! KONFIG is live:" -ForegroundColor Green
+        Write-Host "`nDONE! KONFIG v4.5 is live:" -ForegroundColor Green
         Write-Host "App:    https://konfig-search.otahaku082.workers.dev" -ForegroundColor Cyan
         Write-Host "Health: https://konfig-search.otahaku082.workers.dev/api/health" -ForegroundColor Cyan
-    } while ($false)
+    }
+} catch {
+    Write-Host "ERROR: $_" -ForegroundColor Red
+    $scriptExitCode = 1
 } finally {
     Pop-Location
     if (-not $NoPause) {

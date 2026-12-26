@@ -37,9 +37,9 @@ def build_search_text(item: dict[str, Any]) -> str:
     return " ".join(p for p in parts if p).lower().replace("ё", "е")
 
 
-def delta_hash(price: int, in_stock: bool, store_name: str, url: str) -> str:
-    raw = f"{price}|{int(in_stock)}|{store_name}|{url}"
-    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
+def delta_hash(price: int, in_stock: bool, store_name: str = "", url: str = "") -> str:
+    del store_name, url
+    return f"{int(price)}|{1 if in_stock else 0}"
 
 
 def main() -> None:
@@ -62,7 +62,7 @@ def main() -> None:
             f"{sql_str(s.get('delivery', ''))}, {1 if s.get('live_supported', True) else 0});"
         )
 
-    # 2. All canonical items (PC parts + Monitors/Laptops/Peripherals)
+    # 2. All canonical items (PC parts + Monitors/Laptops)
     all_items: list[dict[str, Any]] = []
     for c in hw.get("components", []):
         all_items.append({
@@ -79,7 +79,10 @@ def main() -> None:
             "description": "",
             "image_url": "",
         })
+    ALLOWED_CATEGORIES = {"gpu", "cpu", "mobo", "ram", "ssd", "hdd", "psu", "cooler", "case", "monitor", "laptop"}
     for m in ext.get("models", []):
+        if m.get("category") not in ALLOWED_CATEGORIES:
+            continue
         all_items.append({
             "id": m["id"],
             "vertical": m["vertical"],

@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /_snap/
+
+Sitemap: https://konfig-search.otahaku082.workers.dev/sitemap.xml

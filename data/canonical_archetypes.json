@@ -1,0 +1,71 @@
+{
+  "version": "1.0",
+  "policy": {
+    "sku_url_exclusive": true,
+    "spec_validation_required": true,
+    "specificity_tiebreak": [
+      "required_all_weight",
+      "any_weight",
+      "exclude_weight",
+      "price_span"
+    ]
+  },
+  "spec_constraints": {
+    "ssd": {
+      "nvme_forbidden_tokens": [
+        "sata",
+        "2.5\"",
+        "msata",
+        "external",
+        "portable",
+        "внешн",
+        "u.2",
+        "сервер",
+        "uv500",
+        "lt22",
+        "ast280",
+        "a55",
+        "nt-1tb"
+      ],
+      "capacity_tolerance_gb": {
+        "500": [
+          450,
+          520
+        ],
+        "1000": [
+          950,
+          1050
+        ],
+        "2000": [
+          1900,
+          2100
+        ],
+        "4000": [
+          3800,
+          4200
+        ]
+      },
+      "pcie_gen_strict_if_present": true
+    },
+    "mobo": {
+      "enforce_ram_type": true,
+      "enforce_form_factor": true
+    },
+    "psu": {
+      "enforce_wattage_exact_except": [
+        "psu_junk_650w_trap"
+      ]
+    },
+    "ram": {
+      "forbid_tokens": [
+        "sodimm",
+        "so-dimm",
+        "ecc",
+        "rdimm",
+        "lrdimm"
+      ],
+      "enforce_ram_type": true,
+      "enforce_gb_exact": true
+    }
+  }
+}

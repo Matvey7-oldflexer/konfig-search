@@ -34,7 +34,10 @@ BATCH_DIR = DATA_DIR / "v4_sync_batches"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from engine.live_stores import RawStoreListing, matches_canonical_model  # noqa: E402
+from engine.live_stores import RawStoreListing, select_best_canonical_model  # noqa: E402
+from engine.methodology import compute_raw_component_score  # noqa: E402
+from engine.spec_extractor import extract_rich_specs  # noqa: E402
+from scripts.d1_budget import D1BudgetExceededError, D1DailyBudget, abort_on_budget  # noqa: E402
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
@@ -65,6 +68,8 @@ KNOWN_BRANDS = sorted(
     reverse=True,
 )
 
+ALLOWED_CATEGORIES = {"gpu", "cpu", "mobo", "ram", "ssd", "hdd", "psu", "cooler", "case", "monitor", "laptop"}
+
 COMPDAY_SOURCES: list[tuple[str, str, str]] = [
     ("pc_parts", "gpu", "https://www.compday.ru/komplektuyuszie/videokarty/"),
     ("pc_parts", "cpu", "https://www.compday.ru/komplektuyuszie/protsessory/"),
@@ -78,22 +83,12 @@ COMPDAY_SOURCES: list[tuple[str, str, str]] = [
     ("pc_parts", "case", "https://www.compday.ru/komplektuyuszie/korpusa/"),
     ("monitor", "monitor", "https://www.compday.ru/monitory/"),
     ("laptop", "laptop", "https://www.compday.ru/noutbuki/"),
-    ("mobile_tv", "tablet", "https://www.compday.ru/planshety/"),
-    ("peripheral", "keyboard", "https://www.compday.ru/periferiya-dlya-pk/klaviatury/"),
-    ("peripheral", "mouse", "https://www.compday.ru/periferiya-dlya-pk/myshi/"),
-    ("peripheral", "headset", "https://www.compday.ru/periferiya-dlya-pk/naushniki-i-garnitury/"),
-    ("peripheral", "webcam", "https://www.compday.ru/periferiya-dlya-pk/veb-camery/"),
-    ("peripheral", "microphone", "https://www.compday.ru/periferiya-dlya-pk/microfony/"),
 ]
 
 # KNS paginated open catalogs (federal store with FREE pickup in 11 major Russian cities!)
 KNS_SOURCES: list[tuple[str, str, str, int]] = [
-    ("mobile_tv", "smartphone", "https://www.kns.ru/catalog/smartfony/", 6),
-    ("mobile_tv", "tv", "https://www.kns.ru/catalog/televizory/", 5),
-    ("mobile_tv", "tablet", "https://www.kns.ru/catalog/planshety/", 4),
     ("laptop", "laptop", "https://www.kns.ru/catalog/noutbuki/", 6),
     ("monitor", "monitor", "https://www.kns.ru/catalog/monitory/", 6),
-    ("peripheral", "headset", "https://www.kns.ru/catalog/naushniki/", 3),
     ("pc_parts", "gpu", "https://www.kns.ru/catalog/komplektuyuschie/videokarty/", 4),
     ("pc_parts", "cpu", "https://www.kns.ru/catalog/komplektuyuschie/protsessory/", 3),
     ("pc_parts", "mobo", "https://www.kns.ru/catalog/komplektuyuschie/materinskie-platy/", 3),
@@ -154,338 +149,87 @@ def _extract_mpn(title: str, desc: str) -> str:
 # ---------------------------------------------------------------------------
 
 def _parse_specs(category: str, title: str, desc: str, price: int) -> tuple[dict[str, Any], dict[str, float], int] | None:
+    if category not in ALLOWED_CATEGORIES:
+        return None
     text = f"{title} {desc}"
     low = text.lower().replace("ё", "е")
     if any(b in low for b in ("уценка", "б/у", "refurb", "чехол для", "пленка для", "стекло для", "кабель для", "накладка на")):
         return None
 
-    if category == "smartphone":
-        if price < 4500:
-            return None
-        diag_m = re.search(r'(\d(?:\.\d{1,2})?)\s*(?:"|дюйм)', text)
-        diag = float(diag_m.group(1)) if diag_m else 6.6
-        ram_m = re.search(r"(\d{1,2})\s*/\s*(\d{2,4})\s*(?:gb|гб)", low)
-        if ram_m:
-            ram_gb, storage_gb = int(ram_m.group(1)), int(ram_m.group(2))
-        else:
-            r_m = re.search(r",\s*(\d{1,2})\s*(?:гб|gb)", low)
-            s_m = re.search(r"(\d{2,4})\s*(?:гб|gb|тб|tb)", low)
-            ram_gb = int(r_m.group(1)) if r_m else (8 if "iphone" in low else 6)
-            storage_gb = int(s_m.group(1)) if s_m else 128
-            if s_m and ("тб" in s_m.group(0) or "tb" in s_m.group(0)):
-                storage_gb *= 1000
-        cam_m = re.search(r"(\d{2,3})\s*(?:mp|мп)", low)
-        cam_mp = int(cam_m.group(1)) if cam_m else 50
-        has_5g = "5g" in low
-        has_nfc = "nfc" in low or "apple" in low or price >= 18000
-        panel = "AMOLED / OLED" if any(k in low for k in ("oled", "amoled", "super retina", "iphone 1", "galaxy s")) else "IPS"
-        os_name = "iOS" if ("ios" in low or "iphone" in low) else "Android"
-        hz_m = re.search(r"(90|120|144|165)\s*(?:гц|hz)", low)
-        hz = int(hz_m.group(1)) if hz_m else (120 if price >= 32000 else 90)
-        score = min(100, 26 + min(24, ram_gb * 2) + min(20, storage_gb // 25) + (14 if has_5g else 4) + (12 if "OLED" in panel else 6) + (8 if hz >= 120 else 3))
-        tier = 5 if price >= 85000 else (4 if price >= 48000 else (3 if price >= 25000 else (2 if price >= 14000 else 1)))
-        return (
-            {
-                "diagonal_in": round(diag, 2),
-                "panel_type": panel,
-                "refresh_hz": hz,
-                "ram_gb": ram_gb,
-                "ssd_gb": storage_gb,
-                "camera_mp": cam_mp,
-                "has_5g": has_5g,
-                "has_nfc": has_nfc,
-                "os": os_name,
-            },
-            {"overall_score": score},
-            tier,
-        )
-
-    if category == "tv":
-        if price < 9000 or "кронштейн" in low or "пульт" in low:
-            return None
-        diag_m = re.search(r'(\d{2,3})\s*(?:"|дюйм)', text)
-        diag = int(diag_m.group(1)) if diag_m else 50
-        if diag < 22 or diag > 110:
-            return None
-        res_tier = "4K" if ("3840" in low or "4k" in low or "uhd" in low) else ("Full HD" if ("1920" in low or "full hd" in low) else "HD")
-        panel = "OLED" if "oled" in low else ("Mini-LED" if "mini-led" in low or "miniled" in low else ("QLED" if "qled" in low else "LED"))
-        hz_m = re.search(r"(100|120|144)\s*(?:гц|hz)", low)
-        hz = int(hz_m.group(1)) if hz_m else 60
-        smart = any(k in low for k in ("smart", "android", "google tv", "webos", "tizen", "yaos", "алиса", "wi-fi", "wifi"))
-        score = min(100, (42 if res_tier == "4K" else 24) + (26 if panel == "OLED" else 20 if panel in ("Mini-LED", "QLED") else 12) + (18 if hz >= 120 else 8) + min(14, diag // 5))
-        tier = 5 if panel == "OLED" or diag >= 75 else (4 if panel in ("Mini-LED", "QLED") and hz >= 120 else (3 if res_tier == "4K" and diag >= 50 else 2))
-        return (
-            {
-                "diagonal_in": diag,
-                "panel_type": panel,
-                "res_tier": res_tier,
-                "refresh_hz": hz,
-                "smart_tv": smart,
-                "has_hdmi": True,
-            },
-            {"overall_score": score},
-            tier,
-        )
-
-    if category == "tablet":
-        if price < 6500:
-            return None
-        diag_m = re.search(r'(\d{1,2}(?:[.,]\d)?)\s*(?:"|дюйм)', text)
-        diag = float(diag_m.group(1).replace(",", ".")) if diag_m else 11.0
-        if diag < 7 or diag > 16:
-            diag = 11.0
-        ram_m = re.search(r"(\d{1,2})\s*(?:гб|gb)\s*(?:озу|ram|/|$|,)", low)
-        ram_gb = int(ram_m.group(1)) if ram_m else 8
-        st_m = re.search(r"(?:64|128|256|512|1024)\s*(?:гб|gb)", low)
-        ssd_gb = int(re.search(r"\d+", st_m.group(0)).group(0)) if st_m else 128
-        panel = "OLED" if ("oled" in low or "amoled" in low) else "IPS"
-        has_lte = any(k in low for k in ("lte", "4g", "5g", "cellular", "sim"))
-        os_name = "iPadOS" if ("ipad" in low or "ipados" in low) else ("Windows" if "windows" in low else "Android")
-        score = min(100, 32 + min(22, ram_gb * 2) + min(20, ssd_gb // 16) + (14 if panel == "OLED" else 8) + (8 if has_lte else 2))
-        tier = 4 if price >= 55000 else (3 if price >= 28000 else 2)
-        return (
-            {"diagonal_in": round(diag, 1), "panel_type": panel, "ram_gb": ram_gb, "ssd_gb": ssd_gb, "has_lte": has_lte, "os": os_name},
-            {"overall_score": score},
-            tier,
-        )
+    specs = extract_rich_specs(category, title, desc)
 
     if category == "monitor":
         if price < 4500 or "кронштейн" in low:
             return None
-        diag_m = re.search(r'(\d{2}(?:[.,]\d)?)\s*(?:"|\'|дюйм)', text)
-        diag = float(diag_m.group(1).replace(",", ".")) if diag_m else 0.0
+        diag = float(specs.get("diagonal_in") or 0.0)
         if diag < 18 or diag > 55:
             return None
-        panel = "OLED" if "oled" in low else ("IPS" if any(k in low for k in ("ips", "pls", "ahva")) else ("VA" if re.search(r"\b(?:va|mva|pva)\b", low) else ("TN" if re.search(r"\btn\b", low) else "IPS")))
-        res_m = re.search(r"(\d{4})\s*[xх×]\s*(\d{3,4})", low)
-        if res_m:
-            w, h = int(res_m.group(1)), int(res_m.group(2))
-            resolution = f"{w}x{h}"
-            res_tier = "4K" if w >= 3840 else ("UltraWide 2K" if w >= 3440 and h <= 1440 else ("2K QHD" if w >= 2560 else "Full HD"))
-        elif "4k" in low or "uhd" in low:
-            resolution, res_tier = "3840x2160", "4K"
-        elif "qhd" in low or "2560" in low:
-            resolution, res_tier = "2560x1440", "2K QHD"
-        else:
-            resolution, res_tier = "1920x1080", "Full HD"
-        hz_m = re.search(r"(\d{2,3})\s*(?:гц|hz)", low)
-        hz = int(hz_m.group(1)) if hz_m and 50 <= int(hz_m.group(1)) <= 540 else 75
-        ms_m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:мс|ms)", low)
-        response_ms = float(ms_m.group(1).replace(",", ".")) if ms_m else 4.0
-        nit_m = re.search(r"(\d{3,4})\s*кд", low)
-        nits = int(nit_m.group(1)) if nit_m else 250
-        has_dp = "displayport" in low or bool(re.search(r"\bdp\b", low))
-        has_usbc = "type-c" in low or "usb-c" in low
-        has_sync = "freesync" in low or "g-sync" in low or "adaptive" in low
-        res_pts = {"Full HD": 22, "2K QHD": 36, "UltraWide 2K": 40, "4K": 46}.get(res_tier, 22)
+        res_tier = str(specs.get("res_tier") or "Full HD")
+        hz = int(specs.get("refresh_hz") or 75)
+        panel = str(specs.get("panel_type") or "IPS")
+        res_pts = {"Full HD": 22, "2K QHD": 36, "2.5K / QHD": 36, "UltraWide QHD": 40, "4K UHD": 46}.get(res_tier, 22)
         hz_pts = min(30, int(max(0, hz - 60) * 0.14) + 8)
         panel_pts = {"OLED": 26, "IPS": 18, "VA": 14, "TN": 8}.get(panel, 12)
-        score = min(100, res_pts + hz_pts + panel_pts + (4 if has_usbc else 0) + (3 if has_dp else 0) + (2 if has_sync else 0))
-        tier = 5 if panel == "OLED" or (res_tier == "4K" and hz >= 120) else (4 if res_tier in ("2K QHD", "UltraWide 2K") and hz >= 144 else (3 if hz >= 144 or res_tier != "Full HD" else 2))
-        return (
-            {
-                "diagonal_in": round(diag, 1), "panel_type": panel, "resolution": resolution, "res_tier": res_tier,
-                "refresh_hz": hz, "response_ms": response_ms, "brightness_nits": nits,
-                "has_dp": has_dp, "has_hdmi": "hdmi" in low or True, "has_usbc": has_usbc, "has_sync": has_sync,
-                "curved": "изогнут" in low or "curved" in low,
-            },
-            {"overall_score": score},
-            tier,
-        )
+        score = min(100, res_pts + hz_pts + panel_pts + (4 if specs.get("has_usbc") else 0) + (3 if specs.get("has_dp") else 0) + (2 if specs.get("has_sync") else 0))
+        tier = 5 if panel == "OLED" or ("4K" in res_tier and hz >= 120) else (4 if ("QHD" in res_tier and hz >= 144) else (3 if hz >= 144 or res_tier != "Full HD" else 2))
+        return specs, {"overall_score": score}, tier
 
     if category == "laptop":
         if price < 20000 or any(b in low for b in ("сумка", "рюкзак", "подставка", "зарядн", "адаптер")):
             return None
-        diag_m = re.search(r'(\d{2}(?:[.,]\d)?)\s*(?:"|\'|дюйм)', text)
-        diag = float(diag_m.group(1).replace(",", ".")) if diag_m else 15.6
-        if diag < 11 or diag > 19:
-            diag = 15.6
-        panel = "OLED" if "oled" in low else ("IPS" if "ips" in low else "IPS")
-        res_m = re.search(r"(\d{4})\s*[xх×]\s*(\d{3,4})", low)
-        res_tier = "4K" if (res_m and int(res_m.group(1)) >= 3200) else ("2.5K+" if (res_m and int(res_m.group(1)) >= 2500) else "Full HD+")
-        cpu_model, cpu_score = "Intel / AMD", 58
-        for pat, sc in [
-            (r"apple\s+m[1-5]\s*(?:pro|max|ultra)?", 90), (r"core\s+ultra\s+9[\s\-]*[0-9a-z]+", 92),
-            (r"core\s+ultra\s+7[\s\-]*[0-9a-z]+", 84), (r"core\s+ultra\s+5[\s\-]*[0-9a-z]+", 74),
-            (r"ryzen\s+ai\s+9[\s\-]*[0-9a-z]+", 92), (r"ryzen\s+9[\s\-]*[0-9a-z]+", 90),
-            (r"ryzen\s+7[\s\-]*[0-9a-z]+", 80), (r"ryzen\s+5[\s\-]*[0-9a-z]+", 68),
-            (r"core\s+i9[\s\-]*[0-9a-z]+", 90), (r"core\s+i7[\s\-]*[0-9a-z]+", 80),
-            (r"core\s+i5[\s\-]*[0-9a-z]+", 68), (r"core\s+i3[\s\-]*[0-9a-z]+", 50),
-            (r"core\s+[57][\s\-]*[0-9a-z]+", 66), (r"(?:celeron|pentium|n\d{3,4})", 32),
-        ]:
-            m = re.search(pat, low)
-            if m:
-                cpu_model, cpu_score = m.group(0).upper().strip(), sc
-                break
-        ram_m = re.search(r"(\d{4,6})\s*mb", low)
-        if ram_m:
-            ram_gb = max(4, round(int(ram_m.group(1)) / 1024))
-        else:
-            r2 = re.search(r"(\d{1,3})\s*(?:гб|gb)\s*(?:lp)?ddr", low) or re.search(r",\s*(\d{1,2})\s*(?:гб|gb)", low)
-            ram_gb = int(r2.group(1)) if r2 else 16
-        ram_type = "DDR5" if "ddr5" in low else "DDR4"
-        ssd_gb = 512
-        tb_m = re.search(r"(\d)\s*(?:тб|tb)\s*ssd", low)
-        gb_m = re.search(r"(\d{3,4})\s*(?:гб|gb)\s*ssd", low)
-        if tb_m:
-            ssd_gb = int(tb_m.group(1)) * 1000
-        elif gb_m:
-            ssd_gb = int(gb_m.group(1))
-        gpu_model, has_dgpu, gpu_score, vram_gb = "Встроенная графика", False, 24, 0
-        for pat, gn, gs, gv in [
-            (r"rtx\s*5090", "RTX 5090 Laptop", 100, 16), (r"rtx\s*5080", "RTX 5080 Laptop", 94, 16),
-            (r"rtx\s*5070\s*ti", "RTX 5070 Ti Laptop", 88, 12), (r"rtx\s*5070", "RTX 5070 Laptop", 82, 8),
-            (r"rtx\s*5060", "RTX 5060 Laptop", 74, 8), (r"rtx\s*5050", "RTX 5050 Laptop", 64, 8),
-            (r"rtx\s*4080", "RTX 4080 Laptop", 88, 12), (r"rtx\s*4070", "RTX 4070 Laptop", 76, 8),
-            (r"rtx\s*4060", "RTX 4060 Laptop", 68, 8), (r"rtx\s*4050", "RTX 4050 Laptop", 56, 6),
-            (r"rtx\s*3050", "RTX 3050 Laptop", 46, 4), (r"rtx\s*2050", "RTX 2050 Laptop", 40, 4),
-        ]:
-            if re.search(pat, low):
-                gpu_model, has_dgpu, gpu_score, vram_gb = gn, True, gs, gv
-                break
+        ram_gb = int(specs.get("ram_gb") or 16)
+        ssd_gb = int(specs.get("ssd_gb") or 512)
+        has_dgpu = bool(specs.get("has_dgpu"))
+        cpu_str = str(specs.get("cpu_model") or "").lower()
+        cpu_score = 86 if any(k in cpu_str for k in ("m3", "m4", "ultra 9", "i9", "ryzen 9")) else (76 if any(k in cpu_str for k in ("ultra 7", "i7", "ryzen 7", "m1", "m2")) else (64 if any(k in cpu_str for k in ("i5", "ryzen 5", "ultra 5")) else 42))
+        gpu_str = str(specs.get("gpu_model") or "").lower()
+        gpu_score = 92 if "5080" in gpu_str or "5090" in gpu_str or "4090" in gpu_str else (78 if "5070" in gpu_str or "4080" in gpu_str or "4070" in gpu_str else (64 if has_dgpu else 26))
         ram_pts = 100 if ram_gb >= 32 else (78 if ram_gb >= 16 else 44)
         ssd_pts = 100 if ssd_gb >= 2000 else (85 if ssd_gb >= 1000 else 65)
         score = int(round(0.38 * cpu_score + 0.34 * gpu_score + 0.16 * ram_pts + 0.12 * ssd_pts))
         tier = 5 if gpu_score >= 82 or price >= 200000 else (4 if has_dgpu and gpu_score >= 64 else (3 if has_dgpu or ram_gb >= 32 else 2))
-        return (
-            {
-                "diagonal_in": round(diag, 1), "panel_type": panel, "res_tier": res_tier,
-                "cpu_model": cpu_model, "ram_gb": ram_gb, "ram_type": ram_type, "ssd_gb": ssd_gb,
-                "gpu_model": gpu_model, "has_dgpu": has_dgpu, "vram_gb": vram_gb,
-                "os": "Windows" if "windows" in low else ("macOS" if "macos" in low else "Без ОС"),
-            },
-            {"overall_score": score},
-            tier,
-        )
-
-    if category == "keyboard":
-        if price < 600:
-            return None
-        wireless = any(k in low for k in ("беспровод", "bluetooth", "радиоканал"))
-        mech = any(k in low for k in ("механич", "switch", "оптико-мех"))
-        bl = "подсветк" in low or "rgb" in low
-        return (
-            {"switch_type": "Механическая" if mech else "Мембранная", "connection": "Беспроводная" if wireless else "Проводная USB", "wireless": wireless, "backlight": bl},
-            {"overall_score": min(100, (46 if mech else 30) + (22 if wireless else 10) + (14 if bl else 4) + min(18, price // 700))},
-            4 if (mech and wireless) else (3 if mech or price >= 4500 else 2),
-        )
-
-    if category == "mouse":
-        if price < 450:
-            return None
-        wireless = any(k in low for k in ("беспровод", "bluetooth", "радиоканал"))
-        dpi_m = re.search(r"(\d{3,5})\s*dpi", low)
-        dpi = int(dpi_m.group(1)) if dpi_m else 1600
-        return (
-            {"dpi": dpi, "connection": "Беспроводная" if wireless else "Проводная USB", "wireless": wireless, "is_gaming": dpi >= 6000 or "игров" in low},
-            {"overall_score": min(100, 30 + (24 if wireless else 10) + min(34, dpi // 500) + (12 if dpi >= 6000 else 4))},
-            4 if (wireless and dpi >= 12000) else (3 if dpi >= 8000 or price >= 4000 else 2),
-        )
-
-    if category == "headset":
-        if price < 750:
-            return None
-        wireless = any(k in low for k in ("беспровод", "bluetooth", "tws", "радиоканал"))
-        has_mic = "микрофон" in low or "гарнитур" in low
-        has_anc = "шумоподавлен" in low or "anc" in low
-        form = "TWS-вкладыши" if ("tws" in low or "затычк" in low or "внутриканал" in low) else ("Накладные" if "накладн" in low else "Полноразмерные")
-        return (
-            {"form_factor": form, "connection": "Bluetooth / Беспроводные" if wireless else "Проводные", "wireless": wireless, "has_mic": has_mic, "has_anc": has_anc},
-            {"overall_score": min(100, 32 + (20 if wireless else 12) + (18 if has_anc else 6) + min(26, price // 900))},
-            4 if price >= 8000 or has_anc else (3 if price >= 3500 else 2),
-        )
-
-    if category == "webcam":
-        if price < 900:
-            return None
-        res_tier = "4K" if ("4k" in low or "3840" in low or "2160" in low) else ("2K QHD" if ("2k" in low or "2560" in low or "1440" in low) else "Full HD")
-        fps_m = re.search(r"(30|60)\s*(?:fps|кадр)", low)
-        fps = int(fps_m.group(1)) if fps_m else 30
-        return (
-            {"res_tier": res_tier, "fps": fps, "has_mic": "микрофон" in low or True},
-            {"overall_score": min(100, (55 if res_tier == "4K" else 42 if res_tier == "2K QHD" else 30) + (20 if fps >= 60 else 8) + min(20, price // 800))},
-            4 if res_tier == "4K" else (3 if fps >= 60 else 2),
-        )
-
-    if category == "microphone":
-        if price < 900:
-            return None
-        is_usb = "usb" in low
-        is_xlr = "xlr" in low
-        cond = "конденсатор" in low
-        return (
-            {"connection": "USB + XLR" if (is_usb and is_xlr) else ("XLR" if is_xlr else ("USB" if is_usb else "3.5 мм Jack")), "mic_type": "Конденсаторный" if cond else "Динамический"},
-            {"overall_score": min(100, 34 + (20 if cond else 14) + (16 if is_xlr else 10 if is_usb else 4) + min(28, price // 800))},
-            4 if price >= 9000 else (3 if price >= 3500 else 2),
-        )
+        return specs, {"overall_score": score}, tier
 
     if category == "hdd":
         if price < 2500:
             return None
-        tb_m = re.search(r"(\d{1,2})\s*(?:тб|tb)", low)
-        gb = int(tb_m.group(1)) * 1000 if tb_m else 1000
-        rpm = 7200 if "7200" in low else 5400
-        return (
-            {"gb": gb, "rpm": rpm, "form_factor": '2.5"' if '2.5' in low else '3.5"'},
-            {"overall_score": min(100, 35 + min(45, gb // 250) + (15 if rpm >= 7200 else 5))},
-            4 if gb >= 8000 else (3 if gb >= 4000 else 2),
-        )
+        gb = int(specs.get("gb") or 1000)
+        rpm = int(specs.get("rpm") or 5400)
+        return specs, {"overall_score": min(100, 35 + min(45, gb // 250) + (15 if rpm >= 7200 else 5))}, 4 if gb >= 8000 else (3 if gb >= 4000 else 2)
 
-    # Generic extra PC components (discovered beyond the 117 canonical PC builder models!)
+    # Extra PC components (discovered beyond canonical PC builder models)
     if price < 1200:
         return None
-    specs: dict[str, Any] = {}
-    score = min(96, 36 + min(52, price // 1800))
-    if category == "gpu":
-        vm = re.search(r"(\d{1,2})\s*(?:gb|гб|g)", low)
-        specs["vram_gb"] = int(vm.group(1)) if vm else 8
-        specs["vendor"] = "nvidia" if ("rtx" in low or "gtx" in low or "geforce" in low) else ("amd" if ("rx" in low or "radeon" in low) else "intel")
-        specs["has_cuda"] = specs["vendor"] == "nvidia"
-    elif category == "cpu":
-        for sk in ("AM5", "AM4", "LGA1851", "LGA1700", "LGA1200"):
-            if sk.lower() in low:
-                specs["socket"] = sk
-                break
-        cm = re.search(r"(\d{1,2})\s*(?:ядер|ядр|core)", low)
-        if cm:
-            specs["cores"] = int(cm.group(1))
-    elif category == "mobo":
-        for sk in ("AM5", "AM4", "LGA1851", "LGA1700"):
-            if sk.lower() in low:
-                specs["socket"] = sk
-                break
-        specs["ram_type"] = "DDR5" if "ddr5" in low else ("DDR4" if "ddr4" in low else "")
-        specs["has_wifi"] = "wifi" in low or "wi-fi" in low
-    elif category == "ram":
-        specs["ram_type"] = "DDR5" if "ddr5" in low else ("DDR4" if "ddr4" in low else "DDR3")
-        gm = re.search(r"(\d{1,3})\s*(?:gb|гб)", low)
-        if gm:
-            specs["gb"] = int(gm.group(1))
-    elif category == "ssd":
-        tb = re.search(r"(\d)\s*(?:тб|tb)", low)
-        gb = re.search(r"(\d{3,4})\s*(?:гб|gb)", low)
-        specs["gb"] = int(tb.group(1)) * 1000 if tb else (int(gb.group(1)) if gb else 512)
-        specs["pcie_gen"] = 5 if "pcie 5" in low or "gen5" in low else (4 if "pcie 4" in low or "gen4" in low else 3)
-    elif category == "psu":
-        wm = re.search(r"(\d{3,4})\s*(?:w|вт)", low)
-        if wm:
-            specs["wattage"] = int(wm.group(1))
-    elif category == "cooler":
-        specs["radiator_mm"] = 360 if "360" in low else (240 if "240" in low else 0)
-    return specs, {"overall_score": score}, 4 if price >= 45000 else (3 if price >= 15000 else 2)
+    raw_sc, src = compute_raw_component_score(category, "", title, specs, {})
+    bm: dict[str, Any] = {"raw_score": round(raw_sc, 1), "score_source": src}
+    if category in ("cpu", "gpu"):
+        bm["passmark_score"] = round(raw_sc, 1)
+        norm_approx = min(100.0, 100.0 * raw_sc / (70100.0 if category == "cpu" else 39047.0))
+        tier = 5 if norm_approx >= 70 else (4 if norm_approx >= 40 else (3 if norm_approx >= 20 else 2))
+    else:
+        bm["overall_score"] = round(raw_sc, 1)
+        tier = 4 if raw_sc >= 80 else (3 if raw_sc >= 55 else 2)
+    return specs, bm, tier
 
 
 # ---------------------------------------------------------------------------
 # Store Crawlers: CompDay + KNS + Optional YML URLs
 # ---------------------------------------------------------------------------
 
-def crawl_compday_category(vertical: str, category: str, url: str) -> list[dict[str, Any]]:
+def crawl_compday_category(vertical: str, category: str, url: str) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     out: list[dict[str, Any]] = []
     try:
         body = _get(url)
     except Exception as e:
         print(f"  [compday/{category}] ERR: {e}", flush=True)
-        return out
+        return out, {
+            "store_id": "compday",
+            "category": category,
+            "ok": False,
+            "complete": 0,
+            "offers_seen": 0,
+            "error": str(e)[:240],
+        }
     seen: set[str] = set()
     for blk in body.split('<div class="item ')[1:]:
         if "add2cart" not in blk:
@@ -528,22 +272,33 @@ def crawl_compday_category(vertical: str, category: str, url: str) -> list[dict[
             "image_url": img,
             "sku": f"CD-{slug}",
         })
-    return out
+    return out, {
+        "store_id": "compday",
+        "category": category,
+        "ok": True,
+        "complete": 1 if len(out) > 0 else 0,
+        "offers_seen": len(out),
+        "error": "",
+    }
 
 
-def crawl_kns_category(vertical: str, category: str, base_url: str, max_pages: int) -> list[dict[str, Any]]:
+def crawl_kns_category(vertical: str, category: str, base_url: str, max_pages: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
+    err_msg = ""
+    exhausted = False
     for page in range(1, max_pages + 1):
         url = base_url if page == 1 else f"{base_url}page{page}/"
         try:
             body = _get(url)
         except Exception as e:
+            err_msg = str(e)[:240]
             if page == 1:
                 print(f"  [kns/{category}] ERR: {e}", flush=True)
             break
         blocks = body.split('itemtype="http://schema.org/Product"')[1:]
         if not blocks:
+            exhausted = True
             break
         page_added = 0
         for blk in blocks:
@@ -585,15 +340,23 @@ def crawl_kns_category(vertical: str, category: str, base_url: str, max_pages: i
             })
             page_added += 1
         if page_added == 0:
+            exhausted = True
             break
         time.sleep(0.18)
-    return out
+    return out, {
+        "store_id": "kns",
+        "category": category,
+        "ok": not bool(err_msg),
+        "complete": 1 if (not err_msg and exhausted and len(out) > 0) else 0,
+        "offers_seen": len(out),
+        "error": err_msg,
+    }
 
 
-def fetch_partner_yml_feeds() -> list[dict[str, Any]]:
+def fetch_partner_yml_feeds() -> tuple[list[dict[str, Any]], dict[str, Any]]:
     raw = os.environ.get("YML_FEED_URLS", "").strip()
     if not raw:
-        return []
+        return [], {"store_id": "yml", "category": "all", "ok": True, "complete": 0, "offers_seen": 0, "error": ""}
     out: list[dict[str, Any]] = []
     for entry in raw.split(","):
         if "=" not in entry:
@@ -633,7 +396,14 @@ def fetch_partner_yml_feeds() -> list[dict[str, Any]]:
                 })
         except Exception as e:
             print(f"  [yml/{name}] ERR: {e}", flush=True)
-    return out
+    return out, {
+        "store_id": "yml",
+        "category": "all",
+        "ok": True,
+        "complete": 1 if len(out) > 0 else 0,
+        "offers_seen": len(out),
+        "error": "",
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -645,20 +415,23 @@ def sql_str(val: Any) -> str:
     return "'" + s.replace("'", "''") + "'"
 
 
-def compute_overall_and_value(cat: str, price: int, specs: dict[str, Any], benchmarks: dict[str, Any]) -> tuple[int, float]:
-    p = max(1, price)
-    if cat == "gpu":
-        sc = int(round(float(benchmarks.get("gaming_1440p", benchmarks.get("overall_score", 50)))))
-    elif cat == "cpu":
-        sc = int(round(0.6 * float(benchmarks.get("gaming_ipc", benchmarks.get("overall_score", 50))) + 0.4 * float(benchmarks.get("multicore", benchmarks.get("overall_score", 50)))))
-    elif cat == "ssd":
-        sc = int(round(float(benchmarks.get("ssd_score", benchmarks.get("overall_score", 70)))))
-    elif cat == "ram":
-        sc = int(round(float(benchmarks.get("speed_score", benchmarks.get("overall_score", 70)))))
+def compute_overall_and_value(
+    cat: str,
+    price: int,
+    specs: dict[str, Any],
+    benchmarks: dict[str, Any],
+    item_id: str = "",
+    name: str = "",
+) -> tuple[int, float]:
+    raw_sc, _ = compute_raw_component_score(cat, item_id, name, specs, benchmarks)
+    if cat == "cpu":
+        sc_f = max(0.0, min(100.0, round(100.0 * raw_sc / 70100.0, 1)))
+    elif cat == "gpu":
+        sc_f = max(0.0, min(100.0, round(100.0 * raw_sc / 39047.0, 1)))
     else:
-        sc = int(round(float(benchmarks.get("overall_score", benchmarks.get("quality", benchmarks.get("reliability", 60))))))
-    sc = max(10, min(100, sc))
-    vi = round(sc / (p / 10000.0), 2)
+        sc_f = max(0.0, min(100.0, round(raw_sc, 1)))
+    sc = int(round(sc_f))
+    vi = round(min(100.0, (sc_f / max(1, price)) * 10000.0), 1)
     return sc, vi
 
 
@@ -672,7 +445,7 @@ def build_search_text(name: str, brand: str, mpn: str, cat: str, vertical: str, 
     return " ".join(p for p in parts if p).lower().replace("ё", "е")[:600]
 
 
-def upload_sql_via_d1_api(sql_text: str, account_id: str, db_id: str, api_token: str) -> None:
+def upload_sql_via_d1_api(sql_text: str, account_id: str, db_id: str, api_token: str) -> int:
     url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database/{db_id}/query"
     payload = json.dumps({"sql": sql_text}).encode("utf-8")
     req = urllib.request.Request(
@@ -688,9 +461,18 @@ def upload_sql_via_d1_api(sql_text: str, account_id: str, db_id: str, api_token:
         data = json.loads(r.read().decode("utf-8"))
         if not data.get("success"):
             raise RuntimeError(f"D1 API error: {data.get('errors')}")
+        result = data.get("result")
+        rows_written = 0
+        if isinstance(result, list):
+            for entry in result:
+                if isinstance(entry, dict):
+                    rows_written += int((entry.get("meta") or {}).get("rows_written") or 0)
+        elif isinstance(result, dict):
+            rows_written += int((result.get("meta") or {}).get("rows_written") or 0)
+        return rows_written
 
 
-def upload_sql_via_wrangler(sql_file: Path) -> None:
+def upload_sql_via_wrangler(sql_file: Path) -> int:
     wrangler_js = ROOT / "node_modules" / "wrangler" / "bin" / "wrangler.js"
     env = dict(os.environ)
     # Inherit Windows proxy if configured
@@ -710,9 +492,14 @@ def upload_sql_via_wrangler(sql_file: Path) -> None:
         except Exception:
             pass
     cmd = ["node", str(wrangler_js), "d1", "execute", "konfig-db", "--remote", "--file", str(sql_file), "-y"]
-    res = subprocess.run(cmd, cwd=str(ROOT), env=env, capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=str(ROOT), env=env, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    out = (res.stdout or "") + "\n" + (res.stderr or "")
     if res.returncode != 0:
         raise RuntimeError(f"Wrangler D1 upload failed ({sql_file.name}): {res.stderr or res.stdout}")
+    rows_written = 0
+    for m in re.finditer(r'"rows_written":\s*(\d+)', out):
+        rows_written += int(m.group(1))
+    return rows_written
 
 
 def main() -> None:
@@ -720,6 +507,7 @@ def main() -> None:
     ap.add_argument("--apply-remote", action="store_true", help="Upload SQL batches to remote Cloudflare D1 konfig-db")
     ap.add_argument("--use-d1-api", action="store_true", help="Use Cloudflare D1 REST API (for GitHub Actions CI)")
     ap.add_argument("--batch-size", type=int, default=450, help="SQL statements per batch file")
+    ap.add_argument("--max-remote-rows-written", type=int, default=85000, help="Safety ceiling for remote D1 rows_written (Free tier: 100k/day)")
     args = ap.parse_args()
 
     t0 = time.perf_counter()
@@ -774,13 +562,21 @@ def main() -> None:
     # 2. Crawl CompDay (18 categories) + KNS (14 categories, multi-page) + Partner YML feeds concurrently
     print("Starting autonomous multi-store crawl (CompDay + KNS + YML)...", flush=True)
     raw_listings: list[dict[str, Any]] = []
+    source_states: list[dict[str, Any]] = []
+    seen_urls_by_store_cat: dict[tuple[str, str], set[str]] = {}
     with ThreadPoolExecutor(max_workers=6) as pool:
         futs = [pool.submit(crawl_compday_category, v, c, u) for v, c, u in COMPDAY_SOURCES]
         futs += [pool.submit(crawl_kns_category, v, c, u, mp) for v, c, u, mp in KNS_SOURCES]
         futs.append(pool.submit(fetch_partner_yml_feeds))
         for f in futs:
             try:
-                raw_listings.extend(f.result())
+                rows, st = f.result()
+                raw_listings.extend(rows)
+                source_states.append(st)
+                for lst in rows:
+                    u = str(lst.get("url") or "").strip()
+                    if u:
+                        seen_urls_by_store_cat.setdefault((lst["store_id"], lst["category"]), set()).add(u)
             except Exception as e:
                 print(f"  worker err: {e}", flush=True)
 
@@ -797,7 +593,7 @@ def main() -> None:
     def make_dedup_sig(cat: str, brand: str, title: str, mpn: str) -> str:
         if mpn and len(mpn) >= 6:
             return f"mpn:{cat}:{mpn}"
-        clean_t = re.sub(r"^(?:монитор|ноутбук|смартфон|планшет|телевизор|клавиатура|мышь|наушники|гарнитура|видеокарта|процессор|материнская плата|модуль памяти|накопитель|блок питания|кулер|корпус)\s+", "", title.lower())
+        clean_t = re.sub(r"^(?:монитор|ноутбук|видеокарта|процессор|материнская плата|модуль памяти|накопитель|блок питания|кулер|корпус)\s+", "", title.lower())
         clean_t = re.sub(r"[^a-zа-я0-9]+", "", clean_t)[:48]
         return f"sig:{cat}:{brand.lower()}:{clean_t}"
 
@@ -805,9 +601,16 @@ def main() -> None:
     canon_kns_hits = 0
     new_items_added = 0
     cross_store_merges = 0
+    claimed_canon_skus: set[tuple[str, str]] = {
+        (o["store_id"], o.get("url") or o.get("raw_title", ""))
+        for o in offers_by_key.values()
+        if o.get("url") or o.get("raw_title")
+    }
 
     for lst in raw_listings:
         cat = lst["category"]
+        if cat not in ALLOWED_CATEGORIES:
+            continue
         vert = lst["vertical"]
         title = lst["title"]
         desc = lst["desc"]
@@ -815,17 +618,20 @@ def main() -> None:
         sid = lst["store_id"]
         sname = lst["store_name"]
 
-        # Step A: Try matching one of our 117 canonical PC builder models first!
+        # Step A: Match at most one canonical PC builder model per SKU (K01, K07)
+        sku_key = (sid, lst["url"] or title)
+        if sku_key in claimed_canon_skus:
+            continue
         matched_canon_id: str | None = None
         if cat in canon_by_cat:
             tmp = RawStoreListing(
                 store_id=sid, store_name=sname, category=cat, raw_title=title,
                 price=price, in_stock=True, url=lst["url"], image_url=lst["image_url"]
             )
-            for cm in canon_by_cat[cat]:
-                if matches_canonical_model(tmp, cm):
-                    matched_canon_id = cm["id"]
-                    break
+            winner = select_best_canonical_model(tmp, canon_by_cat[cat])
+            if winner:
+                matched_canon_id = winner["id"]
+                claimed_canon_skus.add(sku_key)
 
         if matched_canon_id:
             if sid == "kns":
@@ -909,7 +715,7 @@ def main() -> None:
                 "verified_at": now,
             }
 
-    # 4. Compute materialized aggregates per item
+    # 4. Compute materialized aggregates per item with two-pass per-category 0..100 normalization
     offers_grouped: dict[str, list[dict[str, Any]]] = {}
     for o in offers_by_key.values():
         offers_grouped.setdefault(o["item_id"], []).append(o)
@@ -920,6 +726,7 @@ def main() -> None:
     offer_stmts: list[str] = []
     hist_stmts: list[str] = []
 
+    prepared_by_cat: dict[str, list[dict[str, Any]]] = {}
     for iid, it in items_by_id.items():
         olist = sorted(offers_grouped.get(iid, []), key=lambda x: x["price"])
         if not olist:
@@ -932,58 +739,122 @@ def main() -> None:
         spread_rub = max(0, max_p - min_p) if len(olist) >= 2 else 0
         spread_pct = round((spread_rub / max_p) * 100.0, 1) if spread_rub > 0 else 0.0
         img = it["image_url"] or next((x["image_url"] for x in olist if x.get("image_url")), "")
-        sc, vi = compute_overall_and_value(it["category"], min_p, it["specs"], it["benchmarks"])
-        stext = build_search_text(it["name"], it["brand"], it["mpn"], it["category"], it["vertical"], it["description"], it["specs"])
+        raw_sc, src = compute_raw_component_score(it["category"], iid, it["name"], it["specs"], it["benchmarks"])
+        prepared_by_cat.setdefault(it["category"], []).append({
+            "iid": iid,
+            "it": it,
+            "olist": olist,
+            "best": best,
+            "min_p": min_p,
+            "max_p": max_p,
+            "avg_p": avg_p,
+            "spread_rub": spread_rub,
+            "spread_pct": spread_pct,
+            "img": img,
+            "raw_sc": raw_sc,
+            "src": src,
+        })
 
-        cat_counts[it["category"]] = cat_counts.get(it["category"], 0) + 1
-        for x in olist:
-            store_counts[x["store_id"]] = store_counts.get(x["store_id"], 0) + 1
+    for entries in prepared_by_cat.values():
+        ref_pool = [e for e in entries if int(e["it"].get("is_trap") or 0) == 0 and e["min_p"] > 0]
+        score_pool = ref_pool or entries
+        max_raw = max([1e-6] + [e["raw_sc"] for e in score_pool])
 
-        item_stmts.append(
-            f"INSERT INTO catalog_items "
-            f"(id, vertical, category, name, brand, mpn, tier, is_trap, specs_json, benchmarks_json, description, image_url, search_text, updated_at, "
-            f"best_price, best_store_id, best_store_name, best_url, offers_count, in_stock, overall_score, value_index, "
-            f"store_spread_rub, store_spread_pct, min_90d, max_90d, median_90d) VALUES ("
-            f"{sql_str(iid)}, {sql_str(it['vertical'])}, {sql_str(it['category'])}, {sql_str(it['name'])}, "
-            f"{sql_str(it['brand'])}, {sql_str(it['mpn'])}, {it['tier']}, {it['is_trap']}, "
-            f"{sql_str(json.dumps(it['specs'], ensure_ascii=False))}, {sql_str(json.dumps(it['benchmarks'], ensure_ascii=False))}, "
-            f"{sql_str(it['description'])}, {sql_str(img)}, {sql_str(stext)}, {now:.2f}, "
-            f"{min_p}, {sql_str(best['store_id'])}, {sql_str(best['store_name'])}, {sql_str(best['url'])}, "
-            f"{len(olist)}, 1, {sc}, {vi}, {spread_rub}, {spread_pct}, {min_p}, {max_p}, {avg_p}) "
-            f"ON CONFLICT(id) DO UPDATE SET "
-            f"vertical=excluded.vertical, category=excluded.category, name=excluded.name, brand=excluded.brand, "
-            f"specs_json=excluded.specs_json, benchmarks_json=excluded.benchmarks_json, description=excluded.description, "
-            f"image_url=CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE catalog_items.image_url END, "
-            f"search_text=excluded.search_text, updated_at=excluded.updated_at, "
-            f"best_price=excluded.best_price, best_store_id=excluded.best_store_id, best_store_name=excluded.best_store_name, "
-            f"best_url=excluded.best_url, offers_count=excluded.offers_count, in_stock=1, "
-            f"overall_score=excluded.overall_score, value_index=excluded.value_index, "
-            f"store_spread_rub=excluded.store_spread_rub, store_spread_pct=excluded.store_spread_pct, "
-            f"min_90d=CASE WHEN catalog_items.min_90d > 0 THEN MIN(catalog_items.min_90d, excluded.best_price) ELSE excluded.best_price END, "
-            f"max_90d=MAX(catalog_items.max_90d, excluded.max_90d), "
-            f"median_90d=CASE WHEN catalog_items.median_90d > 0 THEN CAST(ROUND((catalog_items.median_90d * 2 + excluded.best_price) / 3.0) AS INTEGER) ELSE excluded.median_90d END, "
-            f"history_drop_rub=CASE WHEN catalog_items.median_90d > excluded.best_price THEN catalog_items.median_90d - excluded.best_price ELSE 0 END, "
-            f"history_drop_pct=CASE WHEN catalog_items.median_90d > excluded.best_price THEN ROUND(((catalog_items.median_90d - excluded.best_price) * 100.0) / catalog_items.median_90d, 1) ELSE 0 END;"
-        )
+        for e in entries:
+            score_f = max(0.0, min(100.0, round(100.0 * e["raw_sc"] / max_raw, 1)))
+            e["score_f"] = score_f
+            e["raw_ben"] = (score_f / e["min_p"]) if e["min_p"] > 0 else 0.0
 
-        for x in olist:
-            dhash = hashlib.sha1(f"{x['price']}|{x['store_name']}|{x['url']}".encode()).hexdigest()[:16]
-            offer_stmts.append(
-                f"INSERT INTO store_offers (item_id, store_id, store_name, price, in_stock, url, raw_title, image_url, delta_hash, verified_at) VALUES ("
-                f"{sql_str(iid)}, {sql_str(x['store_id'])}, {sql_str(x['store_name'])}, {x['price']}, 1, "
-                f"{sql_str(x['url'])}, {sql_str(x['raw_title'])}, {sql_str(x['image_url'])}, {sql_str(dhash)}, {x['verified_at']:.2f}) "
-                f"ON CONFLICT(item_id, store_id) DO UPDATE SET price=excluded.price, in_stock=1, url=excluded.url, "
-                f"raw_title=excluded.raw_title, image_url=CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE store_offers.image_url END, "
-                f"delta_hash=excluded.delta_hash, verified_at=excluded.verified_at;"
+        ben_pool = [e for e in entries if int(e["it"].get("is_trap") or 0) == 0 and e["min_p"] > 0]
+        active_ben = ben_pool or [e for e in entries if e["min_p"] > 0]
+        max_ben = max([1e-9] + [e["raw_ben"] for e in active_ben])
+
+        for e in entries:
+            iid = e["iid"]
+            it = e["it"]
+            olist = e["olist"]
+            best = e["best"]
+            min_p = e["min_p"]
+            max_p = e["max_p"]
+            avg_p = e["avg_p"]
+            spread_rub = e["spread_rub"]
+            spread_pct = e["spread_pct"]
+            img = e["img"]
+
+            benefit = max(0.0, min(100.0, round(100.0 * e["raw_ben"] / max_ben, 1))) if min_p > 0 else 0.0
+            bm = dict(it["benchmarks"])
+            bm["methodology_score"] = e["score_f"]
+            bm["methodology_benefit"] = benefit
+            bm["raw_score"] = round(e["raw_sc"], 1)
+            bm["score_source"] = e["src"]
+            it["benchmarks"] = bm
+
+            sc = int(round(e["score_f"]))
+            vi = benefit
+            stext = build_search_text(it["name"], it["brand"], it["mpn"], it["category"], it["vertical"], it["description"], it["specs"])
+
+            cat_counts[it["category"]] = cat_counts.get(it["category"], 0) + 1
+            for x in olist:
+                store_counts[x["store_id"]] = store_counts.get(x["store_id"], 0) + 1
+
+            item_stmts.append(
+                f"INSERT INTO catalog_items "
+                f"(id, vertical, category, name, brand, mpn, tier, is_trap, specs_json, benchmarks_json, description, image_url, search_text, updated_at, "
+                f"best_price, best_store_id, best_store_name, best_url, offers_count, in_stock, overall_score, value_index, "
+                f"store_spread_rub, store_spread_pct, min_90d, max_90d, median_90d) VALUES ("
+                f"{sql_str(iid)}, {sql_str(it['vertical'])}, {sql_str(it['category'])}, {sql_str(it['name'])}, "
+                f"{sql_str(it['brand'])}, {sql_str(it['mpn'])}, {it['tier']}, {it['is_trap']}, "
+                f"{sql_str(json.dumps(it['specs'], ensure_ascii=False))}, {sql_str(json.dumps(it['benchmarks'], ensure_ascii=False))}, "
+                f"{sql_str(it['description'])}, {sql_str(img)}, {sql_str(stext)}, {now:.2f}, "
+                f"{min_p}, {sql_str(best['store_id'])}, {sql_str(best['store_name'])}, {sql_str(best['url'])}, "
+                f"{len(olist)}, 1, {sc}, {vi}, {spread_rub}, {spread_pct}, {min_p}, {max_p}, {avg_p}) "
+                f"ON CONFLICT(id) DO UPDATE SET "
+                f"vertical=excluded.vertical, category=excluded.category, name=excluded.name, brand=excluded.brand, "
+                f"specs_json=excluded.specs_json, benchmarks_json=excluded.benchmarks_json, description=excluded.description, "
+                f"image_url=CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE catalog_items.image_url END, "
+                f"search_text=excluded.search_text, updated_at=excluded.updated_at, "
+                f"best_price=excluded.best_price, best_store_id=excluded.best_store_id, best_store_name=excluded.best_store_name, "
+                f"best_url=excluded.best_url, offers_count=excluded.offers_count, in_stock=1, "
+                f"overall_score=excluded.overall_score, value_index=excluded.value_index, "
+                f"store_spread_rub=excluded.store_spread_rub, store_spread_pct=excluded.store_spread_pct, "
+                f"min_90d=CASE WHEN catalog_items.min_90d > 0 THEN MIN(catalog_items.min_90d, excluded.best_price) ELSE excluded.best_price END, "
+                f"max_90d=MAX(catalog_items.max_90d, excluded.max_90d), "
+                f"median_90d=CASE WHEN catalog_items.median_90d > 0 THEN catalog_items.median_90d ELSE excluded.median_90d END, "
+                f"history_drop_rub=CASE WHEN catalog_items.median_90d > excluded.best_price THEN catalog_items.median_90d - excluded.best_price ELSE 0 END, "
+                f"history_drop_pct=CASE WHEN catalog_items.median_90d > excluded.best_price THEN ROUND(((catalog_items.median_90d - excluded.best_price) * 100.0) / catalog_items.median_90d, 1) ELSE 0 END "
+                f"WHERE catalog_items.best_price != excluded.best_price OR catalog_items.offers_count != excluded.offers_count OR catalog_items.in_stock != 1 "
+                f"OR catalog_items.overall_score != excluded.overall_score OR ABS(catalog_items.value_index - excluded.value_index) >= 0.5;"
             )
 
-        hist_stmts.append(
-            f"INSERT INTO price_history (item_id, day_key, min_price, avg_price, max_price, best_store_id, best_store_name, offer_count, recorded_at) VALUES ("
-            f"{sql_str(iid)}, {sql_str(day_key)}, {min_p}, {avg_p}, {max_p}, {sql_str(best['store_id'])}, {sql_str(best['store_name'])}, {len(olist)}, {now:.2f}) "
-            f"ON CONFLICT(item_id, day_key) DO UPDATE SET min_price=MIN(price_history.min_price, excluded.min_price), "
-            f"avg_price=excluded.avg_price, max_price=MAX(price_history.max_price, excluded.max_price), "
-            f"offer_count=excluded.offer_count, recorded_at=excluded.recorded_at;"
-        )
+            for x in olist:
+                dhash = f"{int(x['price'])}|1"
+                offer_stmts.append(
+                    f"INSERT INTO store_offers (item_id, store_id, store_name, price, in_stock, url, raw_title, image_url, delta_hash, verified_at, last_seen_at, consecutive_misses) VALUES ("
+                    f"{sql_str(iid)}, {sql_str(x['store_id'])}, {sql_str(x['store_name'])}, {x['price']}, 1, "
+                    f"{sql_str(x['url'])}, {sql_str(x['raw_title'])}, {sql_str(x['image_url'])}, {sql_str(dhash)}, {x['verified_at']:.2f}, {now:.2f}, 0) "
+                    f"ON CONFLICT(item_id, store_id) DO UPDATE SET price=excluded.price, in_stock=1, url=excluded.url, "
+                    f"raw_title=excluded.raw_title, image_url=CASE WHEN excluded.image_url != '' THEN excluded.image_url ELSE store_offers.image_url END, "
+                    f"delta_hash=excluded.delta_hash, verified_at=excluded.verified_at, "
+                    f"last_seen_at=excluded.last_seen_at, consecutive_misses=0 "
+                    f"WHERE store_offers.price != excluded.price OR store_offers.in_stock != 1 OR store_offers.url != excluded.url OR COALESCE(store_offers.consecutive_misses, 0) != 0;"
+                )
+
+            hist_stmts.append(
+                f"INSERT INTO price_history (item_id, day_key, min_price, avg_price, max_price, best_store_id, best_store_name, offer_count, recorded_at) "
+                f"SELECT {sql_str(iid)}, {sql_str(day_key)}, {min_p}, {avg_p}, {max_p}, {sql_str(best['store_id'])}, {sql_str(best['store_name'])}, {len(olist)}, {now:.2f} "
+                f"WHERE NOT EXISTS ("
+                f"SELECT 1 FROM price_history ph WHERE ph.item_id = {sql_str(iid)} "
+                f"AND ph.day_key = (SELECT MAX(day_key) FROM price_history WHERE item_id = {sql_str(iid)}) "
+                f"AND ph.min_price = {min_p} AND ph.max_price = {max_p} AND ph.offer_count = {len(olist)} AND ph.best_store_id = {sql_str(best['store_id'])}"
+                f") "
+                f"ON CONFLICT(item_id, day_key) DO UPDATE SET min_price=MIN(price_history.min_price, excluded.min_price), "
+                f"avg_price=excluded.avg_price, max_price=MAX(price_history.max_price, excluded.max_price), "
+                f"best_store_id=CASE WHEN excluded.min_price <= price_history.min_price THEN excluded.best_store_id ELSE price_history.best_store_id END, "
+                f"best_store_name=CASE WHEN excluded.min_price <= price_history.min_price THEN excluded.best_store_name ELSE price_history.best_store_name END, "
+                f"offer_count=excluded.offer_count, recorded_at=excluded.recorded_at "
+                f"WHERE price_history.min_price != excluded.min_price OR price_history.max_price != excluded.max_price "
+                f"OR price_history.offer_count != excluded.offer_count OR price_history.best_store_id != excluded.best_store_id;"
+            )
 
     duration_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     total_items = len(item_stmts)
@@ -997,23 +868,85 @@ def main() -> None:
     print(f"By category: {json.dumps(cat_counts, ensure_ascii=False)}", flush=True)
     print(f"By store:    {json.dumps(store_counts, ensure_ascii=False)}", flush=True)
 
-    # Finalize SQL: rebuild FTS5 search index + update active alerts + write sync_log
-    finalize_stmts = [
-        "DELETE FROM catalog_fts;",
-        "INSERT INTO catalog_fts (item_id, name, brand, category, search_text) SELECT id, name, brand, category, search_text FROM catalog_items WHERE in_stock = 1;",
-        f"UPDATE price_alerts SET last_seen_price = COALESCE((SELECT best_price FROM catalog_items WHERE catalog_items.id = price_alerts.item_id), last_seen_price) WHERE status = 'active';",
-        f"UPDATE price_alerts SET status = 'triggered', triggered_at = {now:.2f} WHERE status = 'active' AND last_seen_price > 0 AND last_seen_price <= target_price;",
-        f"INSERT INTO sync_log (source, matched, updated, unchanged, unmatched, duration_ms, meta_json, synced_at) VALUES ("
-        f"'autonomous_v4_sync', {total_offers}, {total_items}, 0, 0, {duration_ms}, "
-        f"{sql_str(json.dumps({'verified_at': now, 'items': total_items, 'offers': total_offers, 'categories': cat_counts, 'stores': store_counts}, ensure_ascii=False))}, {now:.2f});",
-    ]
+    state_stmts: list[str] = []
+    stale_miss_stmts: list[str] = []
+    for st in source_states:
+        sid_st = st["store_id"]
+        cat_st = st["category"]
+        ok_flag = 1 if st["ok"] else 0
+        comp_flag = int(st["complete"])
+        seen_cnt = int(st["offers_seen"])
+        err_txt = str(st["error"] or "")
+        state_status = "error" if not ok_flag else ("complete" if comp_flag == 1 else ("partial" if seen_cnt > 0 else "empty"))
+        state_stmts.append(
+            f"INSERT INTO sync_source_state (source_id, category, last_checked_at, last_complete_at, items_seen, status, last_error) VALUES ("
+            f"{sql_str(sid_st)}, {sql_str(cat_st)}, {now:.2f}, {now if comp_flag == 1 else 0:.2f}, {seen_cnt}, {sql_str(state_status)}, {sql_str(err_txt)}) "
+            f"ON CONFLICT(source_id, category) DO UPDATE SET "
+            f"last_checked_at=excluded.last_checked_at, "
+            f"last_complete_at=CASE WHEN excluded.status = 'complete' THEN excluded.last_complete_at ELSE sync_source_state.last_complete_at END, "
+            f"items_seen=excluded.items_seen, status=excluded.status, last_error=excluded.last_error;"
+        )
+        # Safe 2-miss stale cleanup strictly on completed store+category pairs (K14)
+        if comp_flag == 1 and seen_cnt > 0 and sid_st in ("compday", "kns"):
+            seen_set = set(seen_urls_by_store_cat.get((sid_st, cat_st), set()))
+            # Protect URLs seeded from live_verified_snapshot in the same run
+            for o in offers_by_key.values():
+                if o["store_id"] == sid_st and items_by_id.get(o["item_id"], {}).get("category") == cat_st and o.get("url"):
+                    seen_set.add(o["url"])
+            if 0 < len(seen_set) <= 500:
+                urls_sql = ", ".join(sql_str(u) for u in sorted(seen_set))
+                stale_miss_stmts.append(
+                    f"UPDATE store_offers SET "
+                    f"consecutive_misses = COALESCE(consecutive_misses, 0) + 1, "
+                    f"in_stock = CASE WHEN COALESCE(consecutive_misses, 0) + 1 >= 2 THEN 0 ELSE in_stock END, "
+                    f"delta_hash = CASE WHEN COALESCE(consecutive_misses, 0) + 1 >= 2 THEN price || '|0' ELSE delta_hash END "
+                    f"WHERE store_id = {sql_str(sid_st)} AND in_stock = 1 "
+                    f"AND item_id IN (SELECT id FROM catalog_items WHERE category = {sql_str(cat_st)}) "
+                    f"AND url NOT IN ({urls_sql});"
+                )
 
-    # Write clean SQL batch files
+    sync_meta_payload = {
+        "verified_at": now,
+        "items": total_items,
+        "offers": total_offers,
+        "total_verified_offers": total_offers,
+        "models_covered": len(offers_grouped),
+        "total_models": len(canonical_models),
+        "sources_attempted": len(source_states),
+        "sources_succeeded": sum(1 for s in source_states if s["ok"]),
+        "categories_completed": sum(1 for s in source_states if s["complete"] == 1),
+        "categories": cat_counts,
+        "stores": store_counts,
+    }
+
+    # Finalize SQL: refresh changed items (updated_at >= now - 5) and insert newly-added items into FTS5
+    finalize_stmts = (
+        state_stmts
+        + stale_miss_stmts
+        + [
+            f"DELETE FROM catalog_fts WHERE item_id IN (SELECT id FROM catalog_items WHERE updated_at >= {now - 5:.2f});",
+            f"INSERT INTO catalog_fts (item_id, name, brand, category, search_text) "
+            f"SELECT id, name, brand, category, search_text FROM catalog_items "
+            f"WHERE in_stock = 1 AND (updated_at >= {now - 5:.2f} OR id NOT IN (SELECT item_id FROM catalog_fts));",
+            "UPDATE price_alerts SET last_seen_price = COALESCE((SELECT best_price FROM catalog_items WHERE catalog_items.id = price_alerts.item_id), last_seen_price) "
+            "WHERE status = 'active' AND last_seen_price != COALESCE((SELECT best_price FROM catalog_items WHERE catalog_items.id = price_alerts.item_id), last_seen_price);",
+            f"UPDATE price_alerts SET status = 'triggered', triggered_at = {now:.2f}, delivery_status = CASE WHEN channel = 'telegram' AND chat_id != '' THEN 'pending' ELSE 'web_only' END "
+            f"WHERE status = 'active' AND last_seen_price > 0 AND last_seen_price <= target_price;",
+            f"INSERT INTO sync_log (source, matched, updated, unchanged, unmatched, duration_ms, meta_json, synced_at) "
+            f"SELECT 'autonomous_v4_sync', {total_offers}, "
+            f"(SELECT COUNT(*) FROM catalog_items WHERE updated_at >= {now - 5:.2f}), "
+            f"MAX(0, {total_offers} - (SELECT COUNT(*) FROM catalog_items WHERE updated_at >= {now - 5:.2f})), "
+            f"0, {duration_ms}, "
+            f"{sql_str(json.dumps(sync_meta_payload, ensure_ascii=False))}, {now:.2f};",
+        ]
+    )
+
+    # Write clean SQL batch files (items, offers & finalize first, then deduplicated price_history)
     BATCH_DIR.mkdir(parents=True, exist_ok=True)
     for old in BATCH_DIR.glob("batch_*.sql"):
         old.unlink()
 
-    all_stmts = item_stmts + offer_stmts + hist_stmts + finalize_stmts
+    all_stmts = item_stmts + offer_stmts + finalize_stmts + hist_stmts
     bsz = max(50, args.batch_size)
     batch_files: list[Path] = []
     for idx in range(0, len(all_stmts), bsz):
@@ -1024,18 +957,50 @@ def main() -> None:
     print(f"Wrote {len(batch_files)} SQL batch files to {BATCH_DIR}", flush=True)
 
     if args.apply_remote:
+        total_rw = 0
+        max_rw = max(1000, int(args.max_remote_rows_written))
+        budget = D1DailyBudget(ceiling=max_rw)
         if args.use_d1_api:
-            acct = os.environ["CLOUDFLARE_ACCOUNT_ID"]
-            db_id = os.environ.get("CLOUDFLARE_D1_DB_ID", "b0296dc9-5d90-4666-8374-b887fa7fec46")
-            tok = os.environ["CLOUDFLARE_API_TOKEN"]
+            acct = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+            db_id = (os.environ.get("CLOUDFLARE_D1_DB_ID") or "").strip() or "b0296dc9-5d90-4666-8374-b887fa7fec46"
+            tok = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+            if not acct or not tok:
+                print("ERROR: CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are required for --apply-remote --use-d1-api", file=sys.stderr, flush=True)
+                sys.exit(1)
             for i, bf in enumerate(batch_files, 1):
-                upload_sql_via_d1_api(bf.read_text(encoding="utf-8"), acct, db_id, tok)
-                print(f"  [D1 API] Uploaded {i}/{len(batch_files)} ({bf.name})", flush=True)
+                if total_rw >= max_rw:
+                    print(
+                        f"  [D1 API] Quota safety ceiling reached (total_rw={total_rw} >= max={max_rw}); "
+                        f"stopping cleanly before {bf.name}.",
+                        flush=True,
+                    )
+                    break
+                try:
+                    budget.check_can_write(1)
+                except D1BudgetExceededError as exc:
+                    abort_on_budget(exc)
+                rw = upload_sql_via_d1_api(bf.read_text(encoding="utf-8"), acct, db_id, tok)
+                total_rw += rw
+                cum_budget = budget.record("autonomous_sync", rw, bf.name)
+                print(f"  [D1 API] Uploaded {i}/{len(batch_files)} ({bf.name}) rows_written={rw} (cum={total_rw}, utc_day={cum_budget})", flush=True)
         else:
             for i, bf in enumerate(batch_files, 1):
-                upload_sql_via_wrangler(bf)
-                print(f"  [Wrangler D1] Uploaded {i}/{len(batch_files)} ({bf.name})", flush=True)
-        print("Remote Cloudflare D1 sync COMPLETE!", flush=True)
+                if total_rw >= max_rw:
+                    print(
+                        f"  [Wrangler D1] Quota safety ceiling reached (total_rw={total_rw} >= max={max_rw}); "
+                        f"stopping cleanly before {bf.name}.",
+                        flush=True,
+                    )
+                    break
+                try:
+                    budget.check_can_write(1)
+                except D1BudgetExceededError as exc:
+                    abort_on_budget(exc)
+                rw = upload_sql_via_wrangler(bf)
+                total_rw += rw
+                cum_budget = budget.record("autonomous_sync", rw, bf.name)
+                print(f"  [Wrangler D1] Uploaded {i}/{len(batch_files)} ({bf.name}) rows_written={rw} (cum={total_rw}, utc_day={cum_budget})", flush=True)
+        print(f"Remote Cloudflare D1 sync COMPLETE! total rows_written={total_rw}", flush=True)
 
 
 if __name__ == "__main__":

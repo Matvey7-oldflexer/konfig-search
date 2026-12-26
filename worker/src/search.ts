@@ -1,5 +1,6 @@
-import type { AnyCategory, CityPublic, ComponentItem } from './types';
+import { parseStoreFilterSet, type AnyCategory, type CityPublic, type ComponentItem } from './types';
 import { estimateSingleItemDelivery } from './delivery';
+import { getItemAnalytics } from './methodology';
 
 // Russian <-> English hardware synonyms, transliterations & common shorthand fixes
 const SYNONYM_MAP: Record<string, string[]> = {
@@ -37,16 +38,6 @@ const SYNONYM_MAP: Record<string, string[]> = {
   'моник': ['monitor'],
   'монитор': ['monitor'],
   'мониторы': ['monitor'],
-  'клава': ['keyboard'],
-  'клавиатура': ['keyboard'],
-  'мышка': ['mouse'],
-  'мышь': ['mouse'],
-  'уши': ['headset'],
-  'наушники': ['headset'],
-  'гарнитура': ['headset'],
-  'беспроводная': ['wireless', 'беспровод'],
-  'беспроводные': ['wireless', 'беспровод'],
-  'механика': ['механич', 'mechanical'],
   'ам5': ['am5'],
   'ам4': ['am4'],
   'ддр5': ['ddr5'],
@@ -58,30 +49,19 @@ const SYNONYM_MAP: Record<string, string[]> = {
   'фулхд': ['1920x1080', 'full hd'],
   'вайфай': ['wifi', 'wi-fi'],
   'бт': ['bluetooth'],
-  'твс': ['tws'],
-  'смартфон': ['smartphone'],
-  'смартфоны': ['smartphone'],
-  'телефон': ['smartphone'],
-  'айфон': ['iphone', 'smartphone'],
-  'iphone': ['iphone', 'smartphone'],
-  'самсунг': ['samsung'],
-  'сяоми': ['xiaomi'],
-  'поко': ['poco'],
-  'хонор': ['honor'],
-  'телевизор': ['tv'],
-  'телевизоры': ['tv'],
-  'телик': ['tv'],
-  'тв': ['tv'],
-  'планшет': ['tablet'],
-  'планшеты': ['tablet'],
-  'айпад': ['ipad', 'tablet'],
-  'ipad': ['ipad', 'tablet'],
-  'вебка': ['webcam'],
-  'вебкамера': ['webcam'],
-  'камера': ['webcam'],
-  'микрофон': ['microphone'],
   'хдд': ['hdd'],
   'жесткий': ['hdd'],
+  'винт': ['hdd'],
+  'видяха': ['gpu'],
+  'мать': ['mobo'],
+  'материнская': ['mobo'],
+  'оперативная': ['ram', 'ddr'],
+  'память': ['ram', 'ddr'],
+  'накопитель': ['ssd'],
+  'нвме': ['nvme', 'ssd'],
+  'охлаждение': ['cooler'],
+  'лептоп': ['laptop'],
+  'лэптоп': ['laptop'],
   'про': ['pro'],
   'макс': ['max'],
   'мини': ['mini'],
@@ -132,22 +112,35 @@ export function parseSmartQuery(rawQuery: string): ParsedSearchQuery {
   let maxPrice: number | null = null;
   let minPrice: number | null = null;
 
-  // Parse "до 80к" / "до 120000" / "от 30к"
-  const maxMatch = clean.match(/до\s*(\d+(?:[.,]\d+)?)\s*(к|k|тыс|р|₽)?/);
+  // Merge spaced compact units ("1 тб" -> "1тб", "16 гб" -> "16гб", "144 гц" -> "144гц") before price detection
+  clean = clean.replace(/(\d+(?:[.,]\d+)?)\s+(гб|gb|тб|tb|гц|hz|вт|w|мгц|mhz|дюйм\w*)(?![а-яa-z0-9])/gi, '$1$2');
+
+  // Parse explicit price constraints only, ignoring numbers tied to hardware units (e.g. "27 дюймов")
+  const maxMatch = clean.match(
+    /(?<![а-яa-z0-9])(?:бюджет\s+)?до\s*(\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)\s*(к|k|тыс\.?|р\.?|₽|руб\.?)?(?!(?:\s*(?:гб|gb|тб|tb|гц|hz|вт|w|мгц|mhz|дюйм|мм|см)))(?![а-яa-z0-9])/i
+  );
   if (maxMatch) {
-    let v = Number(maxMatch[1].replace(',', '.'));
-    if (maxMatch[2] && ['к', 'k', 'тыс'].includes(maxMatch[2])) v *= 1000;
-    else if (v < 1000) v *= 1000;
-    maxPrice = Math.round(v);
-    clean = clean.replace(maxMatch[0], ' ');
+    let v = Number(maxMatch[1].replace(/[\s\u00a0]+/g, '').replace(',', '.'));
+    const unit = (maxMatch[2] || '').toLowerCase();
+    if (unit && /^(к|k|тыс)/.test(unit)) v *= 1000;
+    else if (!unit && v >= 5 && v < 1000) v *= 1000;
+    if (v >= 1000 && v <= 10_000_000 && (unit || v >= 1500)) {
+      maxPrice = Math.round(v);
+      clean = clean.replace(maxMatch[0], ' ');
+    }
   }
-  const minMatch = clean.match(/от\s*(\d+(?:[.,]\d+)?)\s*(к|k|тыс|р|₽)?/);
+  const minMatch = clean.match(
+    /(?<![а-яa-z0-9])от\s*(\d+(?:[ \u00a0]\d{3})*(?:[.,]\d+)?)\s*(к|k|тыс\.?|р\.?|₽|руб\.?)?(?!(?:\s*(?:гб|gb|тб|tb|гц|hz|вт|w|мгц|mhz|дюйм|мм|см)))(?![а-яa-z0-9])/i
+  );
   if (minMatch) {
-    let v = Number(minMatch[1].replace(',', '.'));
-    if (minMatch[2] && ['к', 'k', 'тыс'].includes(minMatch[2])) v *= 1000;
-    else if (v < 1000) v *= 1000;
-    minPrice = Math.round(v);
-    clean = clean.replace(minMatch[0], ' ');
+    let v = Number(minMatch[1].replace(/[\s\u00a0]+/g, '').replace(',', '.'));
+    const unit = (minMatch[2] || '').toLowerCase();
+    if (unit && /^(к|k|тыс)/.test(unit)) v *= 1000;
+    else if (!unit && v >= 5 && v < 1000) v *= 1000;
+    if (v >= 1000 && v <= 10_000_000 && (unit || v >= 1500)) {
+      minPrice = Math.round(v);
+      clean = clean.replace(minMatch[0], ' ');
+    }
   }
 
   let inferredCategory: AnyCategory | null = null;
@@ -167,7 +160,7 @@ export function parseSmartQuery(rawQuery: string): ParsedSearchQuery {
       for (const s of syns) alts.add(s);
       if (!inferredCategory) {
         for (const s of syns) {
-          if (['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor', 'laptop', 'smartphone', 'tv', 'tablet', 'keyboard', 'mouse', 'headset', 'webcam', 'microphone'].includes(s)) {
+          if (['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor', 'laptop'].includes(s)) {
             inferredCategory = s as AnyCategory;
           }
         }
@@ -177,17 +170,37 @@ export function parseSmartQuery(rawQuery: string): ParsedSearchQuery {
       const enLayout = fixKeyboardLayout(tok);
       if (/[a-z]{3,}/.test(enLayout)) alts.add(enLayout);
     }
-    // Expand compact forms like "16гб" -> "16" + "16gb"
-    const gbMatch = tok.match(/^(\d{1,3})(гб|gb)$/);
+    const gbMatch = tok.match(/^(\d{1,4})(гб|gb)$/);
     if (gbMatch) {
       alts.add(`${gbMatch[1]} гб`);
       alts.add(`${gbMatch[1]}gb`);
       alts.add(gbMatch[1]);
     }
-    const tbMatch = tok.match(/^(\d)(тб|tb)$/);
+    const tbMatch = tok.match(/^(\d+(?:[.,]\d+)?)(тб|tb)$/);
     if (tbMatch) {
+      const numTb = Number(tbMatch[1].replace(',', '.'));
       alts.add(`${tbMatch[1]} тб`);
-      alts.add(`${Number(tbMatch[1]) * 1000}`);
+      alts.add(`${tbMatch[1]}tb`);
+      if (Number.isInteger(numTb) && numTb >= 1) {
+        alts.add(`${numTb * 1000}`);
+        alts.add(`${numTb * 1024}`);
+      }
+    }
+    const hzMatch = tok.match(/^(\d{2,3})(гц|hz)$/);
+    if (hzMatch) {
+      alts.add(`${hzMatch[1]} гц`);
+      alts.add(`${hzMatch[1]}hz`);
+      alts.add(hzMatch[1]);
+    }
+    const wMatch = tok.match(/^(\d{3,4})(вт|w)$/);
+    if (wMatch) {
+      alts.add(`${wMatch[1]} вт`);
+      alts.add(`${wMatch[1]}w`);
+      alts.add(wMatch[1]);
+    }
+    const inchMatch = tok.match(/^(\d{2})(?:дюйм\w*|")$/);
+    if (inchMatch) {
+      alts.add(inchMatch[1]);
     }
     expanded.push([...alts]);
   }
@@ -195,68 +208,62 @@ export function parseSmartQuery(rawQuery: string): ParsedSearchQuery {
   return { raw: rawQuery, tokens: expanded, max_price: maxPrice, min_price: minPrice, inferred_category: inferredCategory };
 }
 
-export function computePerformancePerRub(item: ComponentItem): { score: number; metric_label: string; value_index: number } {
-  const p = Math.max(1, item.price);
-  const b = item.benchmarks || {};
-  const s = item.specs || {};
+export function computeSearchRelevance(
+  item: { name: string; brand: string; mpn?: string; category: string; search_text?: string; value_index?: number },
+  parsed: ParsedSearchQuery
+): number {
+  const nameLow = normText(item.name);
+  const brandLow = normText(item.brand);
+  const mpnLow = normText(item.mpn || '');
+  const hay = `${nameLow} ${brandLow} ${mpnLow} ${item.category} ${normText(item.search_text || '')}`;
+  const qRaw = normText(parsed.raw);
+  let score = 0;
 
-  if (item.category === 'gpu') {
-    const g = Number(b.gaming_1440p ?? b.gaming_1080p ?? 40);
-    const vram = Number(s.vram_gb ?? 8);
-    return {
-      score: Math.round(g),
-      metric_label: `${Math.round(p / Math.max(1, vram)).toLocaleString('ru-RU')} ₽ / ГБ VRAM`,
-      value_index: Math.round((g / (p / 10000)) * 10) / 10,
-    };
+  if (mpnLow && mpnLow.length >= 4 && qRaw.includes(mpnLow)) score += 60;
+  if (qRaw.length >= 3 && nameLow.includes(qRaw)) score += 40;
+
+  for (const alts of parsed.tokens) {
+    let bestPts = 0;
+    for (const alt of alts) {
+      if (alt.length < 2) continue;
+      if (nameLow.includes(alt)) bestPts = Math.max(bestPts, /\d/.test(alt) ? 18 : 12);
+      else if (brandLow === alt || brandLow.includes(alt)) bestPts = Math.max(bestPts, 10);
+      else if (mpnLow.includes(alt)) bestPts = Math.max(bestPts, 15);
+      else if (hay.includes(alt)) bestPts = Math.max(bestPts, 5);
+    }
+    score += bestPts;
   }
-  if (item.category === 'cpu') {
-    const c = Math.round(0.6 * Number(b.gaming_ipc ?? 50) + 0.4 * Number(b.multicore ?? 50));
-    const cores = Number(s.cores ?? 6);
-    return {
-      score: c,
-      metric_label: `${Math.round(p / Math.max(1, cores)).toLocaleString('ru-RU')} ₽ / ядро`,
-      value_index: Math.round((c / (p / 10000)) * 10) / 10,
-    };
-  }
-  if (item.category === 'ssd') {
-    const gb = Number(s.gb ?? 1000);
-    const rubPerTb = Math.round((p / Math.max(250, gb)) * 1000);
-    return {
-      score: Math.round(Number(b.ssd_score ?? 75)),
-      metric_label: `${rubPerTb.toLocaleString('ru-RU')} ₽ / ТБ`,
-      value_index: Math.round((Number(b.ssd_score ?? 75) / (p / 10000)) * 10) / 10,
-    };
-  }
-  if (item.category === 'ram') {
-    const gb = Number(s.gb ?? 16);
-    return {
-      score: Math.round(Number(b.speed_score ?? 75)),
-      metric_label: `${Math.round(p / Math.max(8, gb)).toLocaleString('ru-RU')} ₽ / ГБ`,
-      value_index: Math.round((Number(b.speed_score ?? 75) / (p / 10000)) * 10) / 10,
-    };
-  }
-  if (item.category === 'monitor') {
-    const ov = Number(b.overall_score ?? 50);
-    const hz = Number(s.refresh_hz ?? 60);
-    return {
-      score: Math.round(ov),
-      metric_label: `${Math.round(p / Math.max(60, hz)).toLocaleString('ru-RU')} ₽ / Гц`,
-      value_index: Math.round((ov / (p / 10000)) * 10) / 10,
-    };
-  }
-  if (item.category === 'laptop') {
-    const ov = Number(b.overall_score ?? 50);
-    return {
-      score: Math.round(ov),
-      metric_label: `Индекс ${Math.round(ov)}/100 · ${Math.round(p / Math.max(1, ov)).toLocaleString('ru-RU')} ₽/балл`,
-      value_index: Math.round((ov / (p / 10000)) * 10) / 10,
-    };
-  }
-  const ov = Number(b.overall_score ?? b.quality ?? b.reliability ?? b.cooling_quality ?? b.case_quality ?? 65);
+
+  if (parsed.inferred_category && item.category === parsed.inferred_category) score += 16;
+  return score;
+}
+
+export function computePerformancePerRub(item: ComponentItem): {
+  score: number;
+  benefit: number;
+  raw_score: number;
+  metric_label: string;
+  value_index: number;
+} {
+  const p = Math.max(1, item.price);
+  const a = getItemAnalytics(item);
+  const score = Math.round(a.score * 10) / 10;
+  const benefit = Math.round(a.benefit * 10) / 10;
+  const rawScore = Math.round(a.raw_score);
+
+  let extra = '';
+  if (item.category === 'cpu') extra = `, PassMark ${rawScore.toLocaleString('ru-RU')}`;
+  else if (item.category === 'gpu') extra = `, G3D ${rawScore.toLocaleString('ru-RU')}`;
+  else if (item.category === 'ssd') extra = `, ${Math.round((p / Math.max(250, Number(item.specs?.gb ?? 1000))) * 1000).toLocaleString('ru-RU')} ₽/ТБ`;
+  else if (item.category === 'ram') extra = `, ${Math.round(p / Math.max(8, Number(item.specs?.gb ?? 16))).toLocaleString('ru-RU')} ₽/ГБ`;
+  else if (item.category === 'monitor') extra = `, ${Math.round(p / Math.max(60, Number(item.specs?.refresh_hz ?? 60))).toLocaleString('ru-RU')} ₽/Гц`;
+
   return {
-    score: Math.round(ov),
-    metric_label: `Индекс ${Math.round(ov)}/100`,
-    value_index: Math.round((ov / (p / 10000)) * 10) / 10,
+    score,
+    benefit,
+    raw_score: rawScore,
+    metric_label: `Балл ${Math.round(score)}/100, Выгода ${Math.round(benefit)}/100${extra}`,
+    value_index: benefit,
   };
 }
 
@@ -313,8 +320,27 @@ export function filterAndRankCatalog(
   // Base in-stock pool
   let pool = allItems.filter((it) => it.in_stock && it.price > 0 && !it.is_trap);
 
-  if (params.store && params.store !== 'all') {
-    pool = pool.filter((it) => it.offers.some((o) => o.store_id === params.store && o.in_stock));
+  // Scope offers, price, and store metadata strictly to selected store filter (K04)
+  const storeSet = params.store && params.store !== 'all' ? parseStoreFilterSet(params.store) : null;
+  if (storeSet && storeSet.size > 0) {
+    pool = pool
+      .map((it) => {
+        const scopedOffers = it.offers
+          .filter((o) => o.in_stock && storeSet.has(o.store_id.toLowerCase()))
+          .sort((a, b) => a.price - b.price);
+        if (!scopedOffers.length) return null;
+        const best = scopedOffers[0];
+        return {
+          ...it,
+          price: best.price,
+          store: best.store_name,
+          store_id: best.store_id,
+          url: best.url || it.url,
+          raw_title: best.raw_title || it.raw_title,
+          offers: scopedOffers,
+        };
+      })
+      .filter((x): x is ComponentItem => Boolean(x));
   }
 
   // Compute global category counts BEFORE category filter (after query if any)
@@ -325,24 +351,12 @@ export function filterAndRankCatalog(
       const hay = `${it.name} ${it.brand} ${it.mpn} ${it.category} ${it.vertical} ${it.raw_title} ${it.description} ${it.search_text || ''}`
         .toLowerCase()
         .replaceAll('ё', 'е');
-      const nameLow = it.name.toLowerCase().replaceAll('ё', 'е');
       let matchedGroups = 0;
-      let bonus = 0;
       for (const alts of parsed.tokens) {
-        let hit = false;
-        for (const alt of alts) {
-          if (hay.includes(alt)) {
-            hit = true;
-            if (nameLow.includes(alt)) bonus += 3;
-            else bonus += 1;
-            break;
-          }
-        }
-        if (hit) matchedGroups += 1;
+        if (alts.some((alt) => hay.includes(alt))) matchedGroups += 1;
       }
       if (matchedGroups < parsed.tokens.length) continue;
-      relevance = matchedGroups * 10 + bonus;
-      if (parsed.inferred_category && it.category === parsed.inferred_category) relevance += 15;
+      relevance = computeSearchRelevance(it, parsed);
     }
     scoredMatches.push({ item: it, relevance });
   }
@@ -357,8 +371,8 @@ export function filterAndRankCatalog(
     if (params.category && params.category !== 'all') {
       if (params.category === 'pc_parts') {
         if (item.vertical !== 'pc_parts') return false;
-      } else if (params.category === 'peripheral') {
-        if (item.vertical !== 'peripheral') return false;
+      } else if (params.category === 'monitors_laptops' || params.category === 'computers') {
+        if (item.category !== 'monitor' && item.category !== 'laptop') return false;
       } else if (item.category !== params.category) {
         return false;
       }
@@ -569,14 +583,14 @@ export function buildComparisonMatrix(items: ComponentItem[], city: CityPublic) 
     best_indices: totals.length > 1 ? totals.map((t, i) => (t === minT ? i : -1)).filter((i) => i >= 0) : [],
   });
 
-  // 3. Value-for-money efficiency row
-  const valIdxs = effs.map((e) => e.value_index);
+  // 3. Normalized Benefit (0-100) row
+  const valIdxs = effs.map((e) => e.benefit);
   const maxVal = Math.max(...valIdxs);
   rows.push({
     key: '_value',
-    label: 'Цена / мощность',
-    values: effs.map((e) => e.metric_label),
-    differs: new Set(effs.map((e) => e.metric_label)).size > 1,
+    label: 'Выгодность / Benefit (0–100)',
+    values: effs.map((e) => `${Math.round(e.benefit)} / 100`),
+    differs: new Set(effs.map((e) => Math.round(e.benefit))).size > 1,
     best_indices: valIdxs.length > 1 ? valIdxs.map((v, i) => (v === maxVal ? i : -1)).filter((i) => i >= 0) : [],
   });
 
@@ -585,9 +599,13 @@ export function buildComparisonMatrix(items: ComponentItem[], city: CityPublic) 
   const maxSc = Math.max(...scs);
   rows.push({
     key: '_score',
-    label: 'Индекс возможностей',
-    values: scs.map((s) => `${s} / 100`),
-    differs: new Set(scs).size > 1,
+    label: 'Балл производительности (0–100)',
+    values: effs.map((e, i) =>
+      items[i].category === 'cpu' || items[i].category === 'gpu'
+        ? `${Math.round(e.score)} / 100 (PassMark ${e.raw_score.toLocaleString('ru-RU')})`
+        : `${Math.round(e.score)} / 100`
+    ),
+    differs: new Set(scs.map((s) => Math.round(s))).size > 1,
     best_indices: scs.length > 1 ? scs.map((s, i) => (s === maxSc ? i : -1)).filter((i) => i >= 0) : [],
   });
 

@@ -1,4 +1,5 @@
 import type { ComponentItem, PowerProfile, UserRequest } from './types';
+import { type AnalyticsMap, type CpuGpuBalanceEval, computeHeatmapCellZ, evaluateCpuGpuBalance, getItemAnalytics } from './methodology';
 
 interface ProfileCfg {
   w_gpu: number;
@@ -15,192 +16,62 @@ interface ProfileCfg {
 }
 
 const PROFILE_CONFIG: Record<string, ProfileCfg> = {
-  gaming_1080p: { w_gpu: 0.55, w_cpu: 0.35, w_ram: 0.1, ideal_ratio: 1.0, min_ratio: 0.78, max_ratio: 1.36, max_tier_gap: 1, max_gpu_share: 0.62, min_cpu_share: 0.06, bottleneck_k: 55, reverse_k: 28 },
-  gaming_1440p: { w_gpu: 0.61, w_cpu: 0.29, w_ram: 0.1, ideal_ratio: 0.92, min_ratio: 0.68, max_ratio: 1.36, max_tier_gap: 1, max_gpu_share: 0.65, min_cpu_share: 0.055, bottleneck_k: 50, reverse_k: 24 },
-  gaming_4k: { w_gpu: 0.67, w_cpu: 0.24, w_ram: 0.09, ideal_ratio: 0.82, min_ratio: 0.58, max_ratio: 1.35, max_tier_gap: 2, max_gpu_share: 0.72, min_cpu_share: 0.045, bottleneck_k: 42, reverse_k: 20 },
-  local_ai: { w_gpu: 0.64, w_cpu: 0.18, w_ram: 0.18, ideal_ratio: 0.88, min_ratio: 0.55, max_ratio: 1.75, max_tier_gap: 2, max_gpu_share: 0.75, min_cpu_share: 0.04, bottleneck_k: 38, reverse_k: 4 },
-  workstation: { w_gpu: 0.42, w_cpu: 0.42, w_ram: 0.16, ideal_ratio: 1.02, min_ratio: 0.68, max_ratio: 1.45, max_tier_gap: 1, max_gpu_share: 0.62, min_cpu_share: 0.07, bottleneck_k: 42, reverse_k: 18 },
-  office: { w_gpu: 0.14, w_cpu: 0.58, w_ram: 0.28, ideal_ratio: 1.0, min_ratio: 0.45, max_ratio: 2.5, max_tier_gap: 3, max_gpu_share: 0.45, min_cpu_share: 0.15, bottleneck_k: 10, reverse_k: 0 },
-  all_round: { w_gpu: 0.49, w_cpu: 0.37, w_ram: 0.14, ideal_ratio: 0.98, min_ratio: 0.7, max_ratio: 1.45, max_tier_gap: 1, max_gpu_share: 0.62, min_cpu_share: 0.065, bottleneck_k: 44, reverse_k: 18 },
+  gaming_1080p: { w_gpu: 0.55, w_cpu: 0.35, w_ram: 0.1, ideal_ratio: 0.8, min_ratio: 0.6, max_ratio: 1.35, max_tier_gap: 2, max_gpu_share: 0.72, min_cpu_share: 0.04, bottleneck_k: 45, reverse_k: 20 },
+  gaming_1440p: { w_gpu: 0.58, w_cpu: 0.32, w_ram: 0.1, ideal_ratio: 0.8, min_ratio: 0.6, max_ratio: 1.35, max_tier_gap: 2, max_gpu_share: 0.74, min_cpu_share: 0.04, bottleneck_k: 45, reverse_k: 20 },
+  gaming_4k: { w_gpu: 0.62, w_cpu: 0.28, w_ram: 0.1, ideal_ratio: 0.8, min_ratio: 0.58, max_ratio: 1.35, max_tier_gap: 2, max_gpu_share: 0.78, min_cpu_share: 0.04, bottleneck_k: 40, reverse_k: 18 },
+  local_ai: { w_gpu: 0.62, w_cpu: 0.2, w_ram: 0.18, ideal_ratio: 0.8, min_ratio: 0.55, max_ratio: 1.75, max_tier_gap: 2, max_gpu_share: 0.8, min_cpu_share: 0.04, bottleneck_k: 36, reverse_k: 6 },
+  workstation: { w_gpu: 0.45, w_cpu: 0.42, w_ram: 0.13, ideal_ratio: 0.8, min_ratio: 0.6, max_ratio: 1.45, max_tier_gap: 2, max_gpu_share: 0.72, min_cpu_share: 0.05, bottleneck_k: 40, reverse_k: 16 },
+  office: { w_gpu: 0.14, w_cpu: 0.58, w_ram: 0.28, ideal_ratio: 0.8, min_ratio: 0.45, max_ratio: 2.5, max_tier_gap: 3, max_gpu_share: 0.55, min_cpu_share: 0.1, bottleneck_k: 10, reverse_k: 0 },
+  all_round: { w_gpu: 0.52, w_cpu: 0.36, w_ram: 0.12, ideal_ratio: 0.8, min_ratio: 0.6, max_ratio: 1.45, max_tier_gap: 2, max_gpu_share: 0.74, min_cpu_share: 0.04, bottleneck_k: 42, reverse_k: 16 },
 };
-
-const VALUE_ALPHA = 0.42;
 
 export function getProfileKey(req: UserRequest): string {
   return req.profile === 'gaming' ? `gaming_${req.resolution}` : req.profile;
 }
 
 export function getProfileCfg(req: UserRequest): ProfileCfg {
-  const cfg = { ...PROFILE_CONFIG[getProfileKey(req)] };
-  if (req.profile === 'gaming') {
-    let cpuShift = 0;
-    if (req.target_hz >= 240) cpuShift += 0.06;
-    else if (req.target_hz <= 60) cpuShift -= 0.03;
-    if (req.game_genre === 'esports') cpuShift += 0.05;
-    else if (req.game_genre === 'aaa') cpuShift -= 0.03;
-    if (cpuShift !== 0) {
-      cfg.w_cpu = Math.round(Math.max(0.18, Math.min(0.46, cfg.w_cpu + cpuShift)) * 1000) / 1000;
-      cfg.w_gpu = Math.round((1 - cfg.w_cpu - cfg.w_ram) * 1000) / 1000;
-      cfg.ideal_ratio = Math.round(Math.max(0.76, Math.min(1.18, cfg.ideal_ratio + cpuShift * 1.4)) * 1000) / 1000;
-      cfg.min_ratio = Math.round(Math.max(0.55, cfg.min_ratio + cpuShift * 0.6) * 1000) / 1000;
-    }
-  } else if (req.profile === 'workstation') {
-    if (req.work_focus === '3d') {
-      cfg.w_gpu = 0.5;
-      cfg.w_cpu = 0.36;
-      cfg.w_ram = 0.14;
-      cfg.ideal_ratio = 0.94;
-    } else if (req.work_focus === 'dev') {
-      cfg.w_gpu = 0.24;
-      cfg.w_cpu = 0.54;
-      cfg.w_ram = 0.22;
-      cfg.ideal_ratio = 1.15;
-      cfg.max_ratio = 1.85;
-      cfg.max_tier_gap = 2;
-    }
-  }
-  return cfg;
+  return { ...PROFILE_CONFIG[getProfileKey(req)] };
 }
 
-function vramStepScore(vramGb: number): number {
-  if (vramGb >= 32) return 100;
-  if (vramGb >= 24) return 91;
-  if (vramGb >= 16) return 74;
-  if (vramGb >= 12) return 52;
-  if (vramGb >= 8) return 26;
-  return 8;
-}
-
-export function scoreGpu(gpu: ComponentItem | null, req: UserRequest, cpu?: ComponentItem | null): number {
+export function scoreGpu(
+  gpu: ComponentItem | null,
+  req: UserRequest,
+  cpu?: ComponentItem | null,
+  analyticsMap?: AnalyticsMap
+): number {
   if (!gpu) {
     if (cpu && cpu.specs.has_igpu) {
       const igpu = Number(cpu.specs.igpu_score ?? 25);
-      return req.profile === 'office' ? Math.min(100, 86 + igpu * 0.25) : Math.max(5, igpu * 0.4);
+      return req.profile === 'office' ? Math.min(100, Math.round((80 + igpu * 0.3) * 10) / 10) : Math.max(5, igpu * 0.4);
     }
     return 1;
   }
-  const b = gpu.benchmarks;
-  const s = gpu.specs;
-  const vram = Number(s.vram_gb ?? 8);
-
-  if (req.profile === 'gaming') {
-    let base = Number(b[`gaming_${req.resolution}`] ?? b.gaming_1440p ?? 50);
-    if (req.ray_tracing) {
-      const rt = Number(b.rt_score ?? base * 0.7);
-      base = 0.7 * base + 0.3 * rt;
-    }
-    if (req.resolution === '1080p' && vram < 8) base *= 0.68;
-    else if (req.resolution === '1440p') {
-      if (vram < 8) base *= 0.6;
-      else if (vram < 12) base *= 0.9;
-    } else if (req.resolution === '4k') {
-      if (vram < 12) base *= 0.75;
-      else if (vram < 16) base *= 0.92;
-    }
-    return Math.max(5, Math.min(100, base));
-  }
-
-  if (req.profile === 'local_ai') {
-    const vScore = vramStepScore(vram);
-    const bw = Number(s.mem_bw_gbs ?? 250);
-    const bwScore = Math.min(100, Math.max(10, (Math.log2(Math.max(bw, 128) / 128) / Math.log2(1792 / 128)) * 100));
-    const tflops = Number(b.ai_tflops ?? 40);
-    let raw =
-      req.ai_focus === 'image_video'
-        ? 0.44 * vScore + 0.24 * bwScore + 0.32 * tflops
-        : req.ai_focus === 'training'
-          ? 0.62 * vScore + 0.2 * bwScore + 0.18 * tflops
-          : 0.56 * vScore + 0.29 * bwScore + 0.15 * tflops;
-    if (!s.has_cuda) raw *= req.prefer_cuda ? 0.54 : 0.84;
-    return Math.max(5, Math.min(100, raw));
-  }
-
-  if (req.profile === 'workstation') {
-    const render = Number(b.render_score ?? 50);
-    const vramBonus = Math.min(12, Math.max(0, (vram - 8) * 0.75));
-    const cudaMult = s.has_cuda ? 1 : req.work_focus === '3d' ? 0.78 : 0.88;
-    return Math.max(5, Math.min(100, (render + vramBonus) * cudaMult));
-  }
-
-  if (req.profile === 'all_round') {
-    const g1440 = Number(b.gaming_1440p ?? 50);
-    const render = Number(b.render_score ?? 50);
-    const vramBonus = Math.min(8, Math.max(0, (vram - 8) * 0.55));
-    const cudaBonus = s.has_cuda ? 3 : 0;
-    return Math.max(5, Math.min(100, 0.55 * g1440 + 0.35 * render + vramBonus + cudaBonus));
-  }
-
-  if (vram < 8) return 62;
-  return Math.min(98, 82 + Number(b.gaming_1080p ?? 30) * 0.14);
+  return getItemAnalytics(gpu, analyticsMap).score;
 }
 
-export function scoreCpu(cpu: ComponentItem, req: UserRequest): number {
-  const b = cpu.benchmarks;
-  const s = cpu.specs;
-  const ipc = Number(b.gaming_ipc ?? 50);
-  const mc = Number(b.multicore ?? 50);
-  const memBw = Number(b.ai_mem_bw ?? s.mem_bw_score ?? 65);
-  const pcieBonus = Number(s.pcie_gen ?? 4) >= 4 ? 100 : 55;
-  const isX3d = cpu.name.toLowerCase().includes('x3d');
-
-  if (req.profile === 'gaming') {
-    const x3dBonus = isX3d && (req.target_hz >= 240 || req.game_genre === 'esports') ? 4.5 : isX3d ? 2 : 0;
-    if (req.resolution === '1080p') return Math.max(5, Math.min(100, 0.82 * ipc + 0.18 * mc + x3dBonus));
-    if (req.resolution === '1440p') return Math.max(5, Math.min(100, 0.76 * ipc + 0.24 * mc + x3dBonus));
-    return Math.max(5, Math.min(100, 0.7 * ipc + 0.3 * mc + x3dBonus * 0.5));
-  }
-  if (req.profile === 'local_ai') {
-    let raw = 0.48 * mc + 0.32 * memBw + 0.2 * pcieBonus;
-    if (raw > 78) raw = 78 + (raw - 78) * 0.45;
-    return Math.max(5, Math.min(100, raw));
-  }
-  if (req.profile === 'workstation') {
-    if (req.work_focus === 'dev') return Math.max(5, Math.min(100, 0.36 * ipc + 0.64 * mc));
-    if (req.work_focus === 'video') {
-      const qs = cpu.brand === 'Intel' && s.has_igpu ? 3 : 0;
-      return Math.max(5, Math.min(100, 0.32 * ipc + 0.68 * mc + qs));
-    }
-    return Math.max(5, Math.min(100, 0.28 * ipc + 0.72 * mc));
-  }
-  if (req.profile === 'all_round') return Math.max(5, Math.min(100, 0.52 * ipc + 0.48 * mc));
-  let raw = req.office_focus === 'multitask' ? 0.52 * ipc + 0.48 * mc : 0.6 * ipc + 0.4 * mc;
-  if (raw > 80 && req.office_focus !== 'multitask') raw = 80 + (raw - 80) * 0.4;
-  return Math.max(5, Math.min(100, raw));
+export function scoreCpu(
+  cpu: ComponentItem,
+  _req: UserRequest,
+  analyticsMap?: AnalyticsMap
+): number {
+  return getItemAnalytics(cpu, analyticsMap).score;
 }
 
-export function scoreRam(ram: ComponentItem, req: UserRequest, gpu?: ComponentItem | null): number {
-  const gb = Number(ram.specs.gb ?? 16);
-  const sticks = Number(ram.specs.sticks ?? 2);
-  const speedNorm = 72 + (Number(ram.benchmarks.speed_score ?? 75) / 100) * 28;
-  const chMult = sticks >= 2 ? 1 : 0.55;
-
-  if (req.profile === 'local_ai') {
-    const vram = gpu ? Number(gpu.specs.vram_gb ?? 12) : 12;
-    const targetGb = Math.max(32, vram * 2);
-    const cap = gb >= 96 ? 100 : gb >= 64 ? (targetGb <= 64 ? 96 : 90) : gb >= 32 ? (targetGb <= 32 ? 84 : 66) : 35;
-    return Math.max(5, Math.min(100, (0.76 * cap + 0.24 * speedNorm) * chMult));
-  }
-  if (req.profile === 'workstation') {
-    const cap = gb >= 64 ? 99 : gb >= 32 ? 88 : 52;
-    return Math.max(5, Math.min(100, (0.74 * cap + 0.26 * speedNorm) * chMult));
-  }
-  if (req.profile === 'gaming') {
-    const cap = gb >= 64 ? 96 : gb >= 32 ? 94 : gb >= 16 ? 72 : 30;
-    return Math.max(5, Math.min(100, (0.68 * cap + 0.32 * speedNorm) * chMult));
-  }
-  const cap = gb >= 32 ? 98 : gb >= 16 ? 78 : 40;
-  return Math.max(5, Math.min(100, (0.78 * cap + 0.22 * speedNorm) * chMult));
+export function scoreRam(
+  ram: ComponentItem,
+  _req: UserRequest,
+  _gpu?: ComponentItem | null,
+  analyticsMap?: AnalyticsMap
+): number {
+  return getItemAnalytics(ram, analyticsMap).score;
 }
 
-export function scoreSsd(ssd: ComponentItem, req: UserRequest): number {
-  const gb = Number(ssd.specs.gb ?? 1000);
-  const base = Number(ssd.benchmarks.ssd_score ?? 75);
-  if (req.profile === 'local_ai' || req.profile === 'workstation') {
-    const bonus = gb >= 4000 ? 6 : gb >= 2000 ? 4 : gb >= 1000 ? 0 : -25;
-    return Math.max(10, Math.min(100, base + bonus));
-  }
-  if (req.profile === 'office') return Math.min(96, base + (gb >= 500 ? 12 : -15));
-  return Math.max(10, Math.min(100, base));
+export function scoreSsd(
+  ssd: ComponentItem,
+  _req: UserRequest,
+  analyticsMap?: AnalyticsMap
+): number {
+  return getItemAnalytics(ssd, analyticsMap).score;
 }
 
 export function computePeakPowerW(cpu: ComponentItem, gpu: ComponentItem | null): number {
@@ -248,12 +119,12 @@ export function scoreReliability(
   const cpuPl2 = Number(cpu.specs.pl2_tdp ?? 88);
   const coolerTdp = Number(cooler.specs.tdp_rating ?? 150);
   const noiseDba = Number(cooler.specs.noise_dba ?? 29);
-  const coolQ = Number(cooler.benchmarks.cooling_quality ?? 75);
+  const coolQ = Number(cooler.benchmarks.cooling_quality ?? cooler.benchmarks.cooling ?? 75);
   const quietScore = Math.max(30, Math.min(100, 100 - (noiseDba - 22) * 5));
   let coolerScore = req.quiet_priority ? 0.45 * coolQ + 0.55 * quietScore : 0.7 * coolQ + 0.3 * quietScore;
   if (coolerTdp / Math.max(50, cpuPl2) < 1.25) coolerScore *= 0.65;
 
-  const caseScore = Number(pcCase.benchmarks.case_quality ?? 75);
+  const caseScore = Number(pcCase.benchmarks.case_quality ?? pcCase.benchmarks.airflow ?? 75);
   const ssdEnd = Number(ssd.benchmarks.endurance ?? 75);
   return 0.34 * psuScore + 0.24 * moboScore + 0.2 * coolerScore + 0.12 * caseScore + 0.1 * ssdEnd;
 }
@@ -265,15 +136,27 @@ export function scoreUpgradability(
   psu: ComponentItem,
   pcCase: ComponentItem
 ): number {
-  const socketScores: Record<string, number> = { AM5: 100, LGA1851: 86, LGA1700: 54, AM4: 34 };
-  const sockS = socketScores[String(mobo.specs.socket || '')] ?? 50;
+  const socketScores: Record<string, number> = { AM5: 100, LGA1851: 88, LGA1700: 42, AM4: 22 };
+  const sockS = socketScores[String(mobo.specs.socket || '')] ?? 45;
+  const ddr5Bonus = String(mobo.specs.ram_type || '').toUpperCase() === 'DDR5' ? 8 : 0;
+  const vrmTier = Number(mobo.specs.vrm_tier ?? 2);
+  const vrmBonus = vrmTier >= 4 ? 10 : vrmTier === 3 ? 5 : 0;
+  const platformS = Math.min(100, sockS * 0.82 + ddr5Bonus + vrmBonus);
+
   const ramSlots = Number(mobo.specs.ram_slots ?? 2);
   const m2Slots = Number(mobo.specs.m2_slots ?? 1);
   const slotsS = Math.min(100, (ramSlots >= 4 ? 55 : 25) + Math.min(45, m2Slots * 18));
+
   const headroom = Number(psu.specs.wattage ?? 600) - computePeakPowerW(cpu, gpu);
-  const psuUpg = Math.min(100, Math.max(20, (headroom / 320) * 80 + (psu.specs.has_12vhpwr ? 20 : 0)));
-  const caseUpg = Math.min(100, Math.max(30, ((Number(pcCase.specs.max_gpu_length_mm ?? 300) - 260) / 140) * 100));
-  return 0.42 * sockS + 0.22 * slotsS + 0.22 * psuUpg + 0.14 * caseUpg;
+  const psuTier = Number(psu.specs.psu_tier ?? 2);
+  const psuUpg = Math.min(100, Math.max(15, (headroom / 350) * 72 + (psu.specs.has_12vhpwr ? 18 : 0) + (psuTier >= 3 ? 10 : 0)));
+
+  const maxGpuLen = Number(pcCase.specs.max_gpu_length_mm ?? 300);
+  const rads = Array.isArray(pcCase.specs.supported_radiators) ? pcCase.specs.supported_radiators : [];
+  const aioRoom = rads.some((r) => Number(r) >= 360) ? 14 : rads.some((r) => Number(r) >= 240) ? 8 : 0;
+  const caseUpg = Math.min(100, Math.max(25, ((maxGpuLen - 260) / 140) * 86 + aioRoom));
+
+  return 0.4 * platformS + 0.22 * slotsS + 0.24 * psuUpg + 0.14 * caseUpg;
 }
 
 export interface TotalScores {
@@ -281,6 +164,13 @@ export interface TotalScores {
   s_cpu: number;
   s_ram: number;
   s_ssd: number;
+  b_cpu: number;
+  b_gpu: number;
+  heart_z: number;
+  corridor_gap: number;
+  target_gpu: number;
+  target_cpu: number;
+  support_benefit: number;
   p_core: number;
   b_pen: number;
   pcie_pen: number;
@@ -293,10 +183,84 @@ export interface TotalScores {
   value_score: number;
 }
 
+export function computeEffectiveBalanceGap(
+  _rawCpu: number,
+  rawGpu: number,
+  bal: CpuGpuBalanceEval,
+  req: UserRequest,
+  gpu: ComponentItem | null
+): { gap: number; ceilingSaturated: boolean } {
+  if (!gpu || rawGpu <= 0) return { gap: 0, ceilingSaturated: false };
+
+  // Direction 1: Weak CPU bottlenecking a strong GPU (always enforce strictly)
+  if (rawGpu > bal.corridor_hi) {
+    return { gap: bal.corridor_gap, ceilingSaturated: false };
+  }
+
+  // Direction 2: CPU has headroom above GPU target; a faster CPU never bottlenecks a GPU.
+  // Relax / saturate penalty when GPU itself is already flagship/ceiling-tier or high-VRAM AI GPU.
+  if (rawGpu < bal.corridor_lo) {
+    const vramGb = Number(gpu.specs.vram_gb ?? 8);
+    if (rawGpu >= 35000 || (req.profile === 'local_ai' && vramGb >= 24 && rawGpu >= 25000)) {
+      return { gap: 0, ceilingSaturated: true };
+    }
+    if (rawGpu >= 27000) {
+      if (req.profile === 'local_ai' || req.profile === 'workstation' || req.profile === 'all_round') {
+        return { gap: Math.round(Math.min(18, bal.corridor_gap * 0.35) * 10) / 10, ceilingSaturated: false };
+      }
+      if (req.profile === 'gaming' && rawGpu >= 32000) {
+        return { gap: Math.round(Math.min(16, bal.corridor_gap * 0.4) * 10) / 10, ceilingSaturated: false };
+      }
+    }
+    if (req.profile === 'workstation' && rawGpu >= 20000) {
+      return { gap: Math.round(bal.corridor_gap * 0.45 * 10) / 10, ceilingSaturated: false };
+    }
+  }
+
+  return { gap: bal.corridor_gap, ceilingSaturated: false };
+}
+
+function computeTaskGpuScore(gpu: ComponentItem, sGpu: number, req: UserRequest): number {
+  const vramGb = Number(gpu.specs.vram_gb ?? 8);
+  const bw = Number(gpu.specs.mem_bw_gbs ?? 320);
+  const vramScore = Math.max(0, Math.min(100, (Math.log2(Math.max(4, vramGb) / 4) / Math.log2(96 / 4)) * 100));
+  const bwScore = Math.max(0, Math.min(100, (Math.min(1800, bw) / 1792) * 100));
+
+  if (req.profile === 'local_ai') {
+    const cudaFactor = gpu.specs.has_cuda ? 1.0 : req.prefer_cuda ? 0.72 : 0.88;
+    let raw: number;
+    if (req.ai_focus === 'training') {
+      raw = 0.55 * vramScore + 0.15 * bwScore + 0.3 * sGpu;
+    } else if (req.ai_focus === 'image_video') {
+      raw = 0.4 * vramScore + 0.2 * bwScore + 0.4 * sGpu;
+    } else {
+      raw = 0.55 * vramScore + 0.2 * bwScore + 0.25 * sGpu;
+    }
+    return Math.max(1, Math.min(100, raw * cudaFactor));
+  }
+
+  if (req.profile === 'workstation') {
+    return Math.max(1, Math.min(100, 0.72 * sGpu + 0.28 * vramScore));
+  }
+
+  if (req.profile === 'gaming') {
+    const vramW = req.resolution === '4k' ? 0.08 : 0.04;
+    const base = (1 - vramW) * sGpu + vramW * vramScore;
+    if (req.ray_tracing) {
+      const rt = Number(gpu.benchmarks.rt_score ?? sGpu);
+      return Math.max(1, Math.min(100, 0.85 * base + 0.15 * rt));
+    }
+    return Math.max(1, Math.min(100, base));
+  }
+
+  return sGpu;
+}
+
 export function computeTotalScores(
   parts: Record<string, ComponentItem | null>,
   totalPrice: number,
-  req: UserRequest
+  req: UserRequest,
+  analyticsMap?: AnalyticsMap
 ): TotalScores {
   const cpu = parts.cpu!;
   const gpu = parts.gpu ?? null;
@@ -307,28 +271,51 @@ export function computeTotalScores(
   const cooler = parts.cooler!;
   const pcCase = parts.case!;
 
-  const sGpu = scoreGpu(gpu, req, cpu);
-  const sCpu = scoreCpu(cpu, req);
-  const sRam = scoreRam(ram, req, gpu);
-  const sSsd = scoreSsd(ssd, req);
+  const aCpu = getItemAnalytics(cpu, analyticsMap);
+  const aGpu = gpu ? getItemAnalytics(gpu, analyticsMap) : null;
+  const aMobo = getItemAnalytics(mobo, analyticsMap);
+  const aRam = getItemAnalytics(ram, analyticsMap);
+  const aSsd = getItemAnalytics(ssd, analyticsMap);
+  const aPsu = getItemAnalytics(psu, analyticsMap);
+  const aCooler = getItemAnalytics(cooler, analyticsMap);
+  const aCase = getItemAnalytics(pcCase, analyticsMap);
 
-  const cfg = getProfileCfg(req);
-  const pCore = 1 / (cfg.w_gpu / Math.max(5, sGpu) + cfg.w_cpu / Math.max(5, sCpu) + cfg.w_ram / Math.max(5, sRam));
-  const ratio = sCpu / Math.max(5, sGpu);
-  let bPen = 0;
-  if (ratio < cfg.ideal_ratio - 0.08) {
-    const gap = cfg.ideal_ratio - 0.08 - ratio;
-    bPen = cfg.bottleneck_k * gap * gap;
-  } else if (ratio > cfg.ideal_ratio + 0.22 && req.profile !== 'office') {
-    const gap = ratio - (cfg.ideal_ratio + 0.22);
-    bPen = cfg.reverse_k * gap * gap;
-  }
-  bPen = Math.min(35, bPen);
+  const sCpu = aCpu.score;
+  const bCpu = aCpu.benefit;
+  const sGpu = aGpu ? aGpu.score : scoreGpu(null, req, cpu, analyticsMap);
+  const bGpu = aGpu ? aGpu.benefit : sGpu;
+  const sRam = aRam.score;
+  const sSsd = aSsd.score;
+
+  const bal = evaluateCpuGpuBalance(aCpu.raw_score, aGpu ? aGpu.raw_score : 0);
+  const effBal = computeEffectiveBalanceGap(aCpu.raw_score, aGpu ? aGpu.raw_score : 0, bal, req, gpu);
+  const heartZ = aGpu
+    ? computeHeatmapCellZ(aCpu, aGpu, analyticsMap?.heatmapNormBounds).z
+    : Math.round(bCpu * 10) / 10;
+  const heartZNorm = Math.max(0, Math.min(100, heartZ));
+
+  const supportBenefit =
+    (aMobo.benefit + aRam.benefit + aSsd.benefit + aPsu.benefit + aCooler.benefit + aCase.benefit) / 6;
+  const supportScore =
+    (aMobo.score + aRam.score + aSsd.score + aPsu.score + aCooler.score + aCase.score) / 6;
+
+  const taskGpu = gpu ? computeTaskGpuScore(gpu, sGpu, req) : sGpu;
+  const ramGb = Number(ram.specs.gb ?? 16);
+  const ramCapScore = Math.max(0, Math.min(100, 0.45 * sRam + 0.55 * (Math.log2(Math.max(16, ramGb) / 16) / Math.log2(128 / 16)) * 100));
+  const pCore = !aGpu
+    ? 0.72 * sCpu + 0.28 * sRam
+    : req.profile === 'local_ai'
+      ? 0.64 * taskGpu + 0.26 * sCpu + 0.1 * ramCapScore
+      : req.profile === 'workstation'
+        ? 0.48 * taskGpu + 0.42 * sCpu + 0.1 * ramCapScore
+        : 0.55 * taskGpu + 0.45 * sCpu;
+  const bPen = aGpu ? Math.min(28, effBal.gap * 0.75) : 0;
 
   const qRel = scoreReliability(cpu, gpu, mobo, ssd, psu, cooler, pcCase, req);
   const qUpg = scoreUpgradability(cpu, gpu, mobo, psu, pcCase);
 
-  const overheadShare = (mobo.price + cooler.price + pcCase.price) / Math.max(1, totalPrice);
+  const pcPrice = [cpu, gpu, mobo, ram, ssd, psu, cooler, pcCase].reduce((s, p) => s + (p ? p.price : 0), 0);
+  const overheadShare = (mobo.price + cooler.price + pcCase.price) / Math.max(1, pcPrice || totalPrice);
   const overheadCap = req.profile === 'office' ? 0.36 : 0.3;
   const wastePen = Math.max(0, (overheadShare - overheadCap) * 45);
 
@@ -340,25 +327,44 @@ export function computeTotalScores(
     }
   }
 
+  const effPcPrice = pcPrice || totalPrice || 1;
+  const ramShare = ram.price / effPcPrice;
+  const ramCap = req.profile === 'local_ai' || req.profile === 'workstation' ? 0.28 : 0.22;
+  const ramWastePen = Math.max(0, (ramShare - ramCap) * 55);
+
   const effectiveCore = Math.max(5, pCore - bPen - pciePen);
-  const pTotal = Math.max(1, Math.min(100, 0.78 * effectiveCore + 0.08 * sSsd + 0.14 * qRel - wastePen));
+  const ramBonusCap = req.profile === 'local_ai' || req.profile === 'workstation' ? 2.2 : 1.2;
+  const maxRamBonusShare = req.profile === 'local_ai' || req.profile === 'workstation' ? 0.52 : 0.32;
+  const maxPerfRamBonus =
+    effectiveCore >= 55 && ramShare <= maxRamBonusShare && ramGb >= 64
+      ? Math.min(ramBonusCap, ((ramGb - 32) / 32) * 0.5)
+      : 0;
+  const pTotal = Math.max(1, Math.min(100, 0.74 * effectiveCore + 0.16 * supportScore + 0.1 * qRel + maxPerfRamBonus - wastePen * 0.4));
+  const valueScore = aGpu
+    ? Math.max(1, Math.min(100, 0.54 * heartZNorm + 0.26 * supportBenefit + 0.2 * effectiveCore - Math.min(12, wastePen * 0.25 + ramWastePen * 0.45)))
+    : Math.max(1, Math.min(100, 0.45 * bCpu + 0.4 * supportBenefit + 0.15 * effectiveCore - Math.min(10, ramWastePen * 0.35)));
   const pQuietUpg = Math.max(
     1,
-    Math.min(100, 0.62 * effectiveCore + 0.06 * sSsd + 0.18 * qRel + 0.14 * qUpg - wastePen * 0.5)
+    Math.min(100, 0.42 * effectiveCore + 0.34 * qUpg + 0.14 * qRel + 0.1 * supportBenefit - wastePen * 0.15 - ramWastePen * 0.3)
   );
-  const priceRatio = Math.max(0.45, totalPrice / Math.max(30000, req.budget));
-  const valueScore = pTotal / priceRatio ** VALUE_ALPHA;
 
   return {
     s_gpu: sGpu,
     s_cpu: sCpu,
     s_ram: sRam,
     s_ssd: sSsd,
+    b_cpu: bCpu,
+    b_gpu: bGpu,
+    heart_z: heartZ,
+    corridor_gap: aGpu ? effBal.gap : 0,
+    target_gpu: bal.target_gpu,
+    target_cpu: bal.target_cpu,
+    support_benefit: Math.round(supportBenefit * 10) / 10,
     p_core: pCore,
     b_pen: bPen,
     pcie_pen: pciePen,
     waste_pen: wastePen,
-    ratio,
+    ratio: aGpu ? bal.ratio : 0,
     q_rel: qRel,
     q_upg: qUpg,
     p_total: pTotal,
@@ -392,11 +398,14 @@ export function estimateRealWorldPerformance(
     const bw = Number(gpu.specs.mem_bw_gbs ?? 300);
     const ramGb = ram ? Number(ram.specs.gb ?? 32) : 32;
     const stack = gpu.specs.has_cuda ? 'CUDA / llama.cpp / vLLM / ComfyUI' : 'ROCm / Vulkan (часть нод ComfyUI требует донастройки)';
-    if (vram >= 32) return `До 32B–70B (Q4/Q3) в VRAM (~${Math.max(35, Math.trunc(bw / 20))} tok/s на 32B) + Flux/SDXL на лету · ${stack} · ОЗУ ${ramGb} ГБ`;
-    if (vram >= 24) return `Уверенно тянет 32B Q4 (~${Math.max(22, Math.trunc(bw / 22))} tok/s) и LoRA fine-tuning + Flux.1 Dev · ${stack} · ОЗУ ${ramGb} ГБ`;
-    if (vram >= 16) return `Комфортно 14B–24B Q4 (~${Math.max(28, Math.trunc(bw / 11))} tok/s на 14B) + SDXL / Flux FP8 · ${stack} · ОЗУ ${ramGb} ГБ`;
-    if (vram >= 12) return `Комфортно 8B–14B Q4 (~${Math.max(20, Math.trunc(bw / 11))} tok/s) + SDXL · ${stack} · ОЗУ ${ramGb} ГБ`;
-    return `Базовый уровень: модели 7B–8B Q4 в VRAM · ${stack} · ОЗУ ${ramGb} ГБ`;
+    const ecoEff = gpu.specs.has_cuda ? 0.74 : 0.58;
+    if (vram >= 80) return `До 70B Q8 / 120B+ Q4 полностью в VRAM (~${Math.max(24, Math.trunc((bw * ecoEff) / 42.5))} tok/s на 70B Q4), ${stack}, ОЗУ ${ramGb} ГБ`;
+    if (vram >= 48) return `Полностью в VRAM 70B Q4 (~${Math.max(14, Math.trunc((bw * ecoEff) / 42.5))} tok/s) + SDXL / Flux без выгрузки, ${stack}, ОЗУ ${ramGb} ГБ`;
+    if (vram >= 32) return `До 32B–70B (Q4/Q3) в VRAM (~${Math.max(35, Math.trunc(bw / 20))} tok/s на 32B) + Flux/SDXL на лету, ${stack}, ОЗУ ${ramGb} ГБ`;
+    if (vram >= 24) return `Уверенно тянет 32B Q4 (~${Math.max(22, Math.trunc(bw / 22))} tok/s) и LoRA fine-tuning + Flux.1 Dev, ${stack}, ОЗУ ${ramGb} ГБ`;
+    if (vram >= 16) return `Комфортно 14B–24B Q4 (~${Math.max(28, Math.trunc(bw / 11))} tok/s на 14B) + SDXL / Flux FP8, ${stack}, ОЗУ ${ramGb} ГБ`;
+    if (vram >= 12) return `Комфортно 8B–14B Q4 (~${Math.max(20, Math.trunc(bw / 11))} tok/s) + SDXL, ${stack}, ОЗУ ${ramGb} ГБ`;
+    return `Базовый уровень: модели 7B–8B Q4 в VRAM, ${stack}, ОЗУ ${ramGb} ГБ`;
   }
   const cores = cpu ? Number(cpu.specs.cores ?? 6) : 6;
   const vram = gpu ? Number(gpu.specs.vram_gb ?? 0) : 0;

@@ -1,0 +1,72 @@
+name: KONFIG CI Verification
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Static JS syntax check
+        run: |
+          for f in static/*.js; do
+            node --check "$f"
+          done
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: Vitest platform and regression tests
+        run: npm test
+
+      - name: Python unit and regression tests
+        run: python -B -m unittest discover -s tests -v
+
+      - name: Verify fresh SQLite database bootstrap from migrations
+        run: python scripts/verify_fresh_db.py
+
+      - name: Guard against runtime DDL in Worker source and middle dots
+        run: |
+          python - << 'PY'
+          import re, sys
+          from pathlib import Path
+
+          ddl_re = re.compile(r"\b(?:CREATE\s+(?:TABLE|INDEX|VIRTUAL\s+TABLE)|ALTER\s+TABLE|DROP\s+(?:TABLE|INDEX))\b", re.I)
+          for p in sorted(Path("worker/src").glob("*.ts")):
+              txt = p.read_text(encoding="utf-8")
+              if ddl_re.search(txt):
+                  print(f"ERROR: Forbidden DDL found in {p}", file=sys.stderr)
+                  sys.exit(1)
+
+          dots_re = re.compile(r"[\u00b7\u2022\u2219\u22c5\u2027]")
+          for p in list(Path("worker/src").glob("*.ts")) + list(Path("static").glob("*.js")) + [Path("static/index.html"), Path("README.md"), Path("TASKS.md")]:
+              txt = p.read_text(encoding="utf-8")
+              if dots_re.search(txt):
+                  print(f"ERROR: Decorative middle dot found in {p}", file=sys.stderr)
+                  sys.exit(1)
+          print("Static DDL & middle-dot hygiene checks PASSED.")
+          PY
+
+      - name: Wrangler bundle dry-run
+        run: npx wrangler deploy --dry-run

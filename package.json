@@ -1,6 +1,6 @@
 {
   "name": "konfig-search",
-  "version": "3.0.0",
+  "version": "4.5.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -8,7 +8,10 @@
     "typecheck": "tsc --noEmit",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "test": "vitest run",
+    "test": "vitest run --pool=forks",
+    "snapshot:build": "python scripts/generate_static_snapshot.py",
+    "verify:fresh": "python scripts/verify_fresh_db.py",
+    "verify:d1:local": "python scripts/verify_d1_integrity.py --local",
     "db:migrate:local": "wrangler d1 migrations apply konfig-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply konfig-db --remote",
     "catalog:refresh": "python scripts/build_live_catalog.py && python scripts/generate_d1_seed.py"

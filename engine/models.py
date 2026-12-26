@@ -52,9 +52,16 @@ class Component:
     verified_at: float = 0.0
     offers: list[dict[str, Any]] = field(default_factory=list)
     is_trap: bool = False  # Strictly test metadata; NEVER read by solver logic
+    analytics: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        d = asdict(self)
+        if d.get("analytics") is None:
+            d.pop("analytics", None)
+        return d
+
+
+UNLIMITED_BUDGET_RUB = 1_000_000_000
 
 
 @dataclass(frozen=True)
@@ -62,6 +69,7 @@ class UserRequest:
     """Comprehensive user configuration parameters driving the PC solver."""
 
     budget: int = 160_000
+    budget_unlimited: bool = False
     profile: Profile = "gaming"
     resolution: Resolution = "1440p"
     city: str = "kamensk"
@@ -92,8 +100,16 @@ class UserRequest:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "UserRequest":
-        budget = int(data.get("budget", 160_000))
-        budget = max(45_000, min(1_200_000, budget))
+        raw_b = data.get("budget", 160_000)
+        is_unlimited = bool(data.get("budget_unlimited")) or raw_b in ("unlimited", 0, "0")
+        if is_unlimited:
+            budget = UNLIMITED_BUDGET_RUB
+        else:
+            try:
+                parsed_b = int(raw_b)
+            except (TypeError, ValueError):
+                parsed_b = 160_000
+            budget = max(1, min(UNLIMITED_BUDGET_RUB, parsed_b))
 
         profile = str(data.get("profile", "gaming") or "gaming")
         if profile not in ("gaming", "local_ai", "workstation", "office", "all_round"):
@@ -153,6 +169,7 @@ class UserRequest:
 
         return cls(
             budget=budget,
+            budget_unlimited=is_unlimited,
             profile=profile,  # type: ignore[arg-type]
             resolution=resolution,  # type: ignore[arg-type]
             city=str(data.get("city", "kamensk") or "kamensk"),
@@ -214,6 +231,10 @@ class BalanceDiagnostics:
     airflow_status: str
     clearance_status: str
     performance_estimate: str
+    target_gpu_score: float = 0.0
+    target_cpu_score: float = 0.0
+    heatmap_z: float = 0.0
+    corridor_gap: float = 0.0
     warnings: list[CompatibilityIssue] = field(default_factory=list)
     errors: list[CompatibilityIssue] = field(default_factory=list)
 
@@ -246,9 +267,10 @@ class EvaluatedBuild:
     store_summary: dict[str, Any] = field(default_factory=dict)
     delivery: dict[str, Any] = field(default_factory=dict)
     power_profile: dict[str, Any] = field(default_factory=dict)
+    upgrade_plan: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "mode": self.mode,
             "mode_title": self.mode_title,
             "mode_subtitle": self.mode_subtitle,
@@ -268,3 +290,6 @@ class EvaluatedBuild:
             "delivery": self.delivery,
             "power_profile": self.power_profile,
         }
+        if self.upgrade_plan is not None:
+            out["upgrade_plan"] = self.upgrade_plan
+        return out

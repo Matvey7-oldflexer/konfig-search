@@ -87,7 +87,27 @@ const LLM_MODELS = [
   { name: 'Qwen2.5 14B / DeepSeek-R1 14B (Q4_K_M)', size_gb: 9.4, kv_gb: 1.6 },
   { name: 'Mistral Small 24B / Gemma 27B (Q4_K_M)', size_gb: 14.5, kv_gb: 1.5 },
   { name: 'Qwen2.5 32B / DeepSeek-R1 32B (Q4_K_M)', size_gb: 19.8, kv_gb: 2.2 },
+  { name: 'Llama 3.3 70B / Qwen2.5 72B (Q4_K_M)', size_gb: 42.5, kv_gb: 4.5 },
 ];
+
+const LLM_70B_Q8_MODEL = { name: 'Llama 3.3 70B / DeepSeek-R1 70B (Q8_0)', size_gb: 74.0, kv_gb: 6.0 };
+
+function fallbackGpuSynthetic(gpu: ComponentItem): { timespy_gpu: number; blender_score: number } {
+  const txt = `${gpu.name || ''} ${gpu.raw_title || ''}`;
+  if (/rtx\s*pro\s*6000/i.test(txt)) {
+    return /max-?q/i.test(txt)
+      ? { timespy_gpu: 43200, blender_score: 16200 }
+      : { timespy_gpu: 48500, blender_score: 18400 };
+  }
+  if (/rtx\s*pro\s*5000/i.test(txt)) return { timespy_gpu: 37500, blender_score: 13800 };
+  if (/6000\s*ada/i.test(txt)) return { timespy_gpu: 36500, blender_score: 13500 };
+  if (/rtx\s*4090/i.test(txt)) return { timespy_gpu: 36800, blender_score: 12900 };
+  if (/radeon\s*(?:ai\s*pro|pro\s*ai)\s*r9700/i.test(txt)) return { timespy_gpu: 28200, blender_score: 5200 };
+  return {
+    timespy_gpu: Math.trunc(3000 + Number(gpu.benchmarks.gaming_1440p ?? 50) * 340),
+    blender_score: Math.trunc(600 + Number(gpu.benchmarks.render_score ?? 50) * 110),
+  };
+}
 
 const gpuPerfCurve = (idx: number) => 0.04 + 0.96 * (Math.max(5, Math.min(100, idx)) / 100) ** 1.75;
 const cpuPerfCurve = (ipc: number) => 0.1 + 0.9 * (Math.max(10, Math.min(100, ipc)) / 100) ** 1.45;
@@ -95,7 +115,8 @@ const softMinFps = (g: number, c: number, p = 5) => (Math.max(4, g) ** -p + Math
 
 export function computeBuildBenchmarks(
   parts: Record<string, ComponentItem | null>,
-  req: UserRequest
+  req: UserRequest,
+  opts?: { virtualComponents?: string[] }
 ): Record<string, unknown> {
   const { cpu, gpu, mobo, ram } = parts;
   if (!cpu || !mobo || !ram) return {};
@@ -114,10 +135,7 @@ export function computeBuildBenchmarks(
   let memBwGbs = 65;
   let hasCuda = false;
   if (gpu) {
-    gpuAnchor = GPU_SYNTHETIC_ANCHORS[gpu.id] ?? {
-      timespy_gpu: Math.trunc(3000 + Number(gpu.benchmarks.gaming_1440p ?? 50) * 340),
-      blender_score: Math.trunc(600 + Number(gpu.benchmarks.render_score ?? 50) * 110),
-    };
+    gpuAnchor = GPU_SYNTHETIC_ANCHORS[gpu.id] ?? fallbackGpuSynthetic(gpu);
     vramGb = Number(gpu.specs.vram_gb ?? 8);
     memBwGbs = Number(gpu.specs.mem_bw_gbs ?? 256);
     hasCuda = Boolean(gpu.specs.has_cuda);
@@ -214,7 +232,8 @@ export function computeBuildBenchmarks(
 
   const ramBw = (ramIsDdr5 ? 76 : 42) * (singleChannel ? 0.55 : 1);
   const ecoEff = hasCuda ? 0.74 : 0.58;
-  const llmResults = LLM_MODELS.map((m) => {
+  const modelsToEval = gpu && vramGb >= 48 ? [...LLM_MODELS, LLM_70B_Q8_MODEL] : LLM_MODELS;
+  const llmResults = modelsToEval.map((m) => {
     const need = m.size_gb + m.kv_gb;
     if (gpu && vramGb >= need) {
       return { model: m.name, size_gb: m.size_gb, tok_s: Math.round(((memBwGbs * ecoEff) / m.size_gb) * 10) / 10, status: 'Полностью в VRAM', fit_level: 'full' };
@@ -232,9 +251,20 @@ export function computeBuildBenchmarks(
       ? `~${Math.round(Math.max(1.2, (160 / Math.max(12, Number(gpu.benchmarks.ai_tflops ?? 40))) * (hasCuda ? 1 : 1.45)) * 10) / 10} сек / картинка (1024×1024, 20 шагов)`
       : 'Не рекомендуется (мало VRAM)';
 
+  const virtualComponents = opts?.virtualComponents ?? [];
   return {
+    is_estimated: true,
+    methodology_label: 'Расчётная оценка',
+    calibration_date: '2026-12',
+    error_band_pct: 7,
+    virtual_components: virtualComponents,
     methodology:
-      'Калибровка по открытым и обзорным эталонам (TechPowerUp, 3DMark Time Spy, Cinebench R24, Blender OpenData, физика пропускной способности llama.cpp) с учётом связки CPU↔GPU, переполнения VRAM, двухканала ОЗУ и PCIe. Погрешность ±7%.',
+      'Расчётная модель (калибровка 2026-12) по открытым и обзорным эталонам TechPowerUp, 3DMark Time Spy, Cinebench R24, Blender OpenData и физике пропускной способности llama.cpp с учётом связки CPU↔GPU, переполнения VRAM, двухканала ОЗУ и PCIe. Расчётное отклонение до ±7%.',
+    reference_profiles: [
+      { pair: 'Ryzen 5 5600 + RTX 4060', profile: '1080p игры', error_pct: '±6%' },
+      { pair: 'Ryzen 5 7500F + RTX 5070', profile: '1440p игры', error_pct: '±7%' },
+      { pair: 'Ryzen 7 9800X3D + RTX 5080', profile: '4K игры / ИИ', error_pct: '±7%' },
+    ],
     synthetics: {
       timespy_combined: tsCombined,
       timespy_gpu: tsGpu,

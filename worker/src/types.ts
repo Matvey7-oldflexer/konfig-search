@@ -1,18 +1,21 @@
+import type { ItemAnalytics } from './methodology';
+
 export type PcCategory = 'cpu' | 'gpu' | 'mobo' | 'ram' | 'ssd' | 'psu' | 'cooler' | 'case';
-export type ExtendedCategory =
-  | 'hdd'
-  | 'monitor'
-  | 'laptop'
-  | 'tablet'
-  | 'smartphone'
-  | 'tv'
-  | 'keyboard'
-  | 'mouse'
-  | 'headset'
-  | 'webcam'
-  | 'microphone';
+export type BuildSlotCategory = PcCategory | 'monitor';
+export type ConfiguratorSlot = BuildSlotCategory | 'hdd';
+export type ExtendedCategory = 'hdd' | 'monitor' | 'laptop';
 export type AnyCategory = PcCategory | ExtendedCategory;
-export type Vertical = 'pc_parts' | 'monitor' | 'laptop' | 'mobile_tv' | 'peripheral';
+export const ALLOWED_CATALOG_CATEGORIES = new Set<string>([
+  'cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor', 'laptop',
+]);
+
+export type SpecFilterValue =
+  | { kind: 'enum'; values: string[] }
+  | { kind: 'range'; min?: number; max?: number }
+  | { kind: 'bool'; value: boolean };
+
+export type ComponentSpecFilters = Record<string, Record<string, SpecFilterValue>>;
+export type Vertical = 'pc_parts' | 'monitor' | 'laptop';
 export type Profile = 'gaming' | 'local_ai' | 'workstation' | 'office' | 'all_round';
 export type Resolution = '1080p' | '1440p' | '4k';
 export type BuildMode = 'value' | 'max_perf' | 'quiet_upgrade';
@@ -67,10 +70,14 @@ export interface ComponentItem {
   price_stats?: PriceStats;
   overall_score?: number;
   value_index?: number;
+  analytics?: ItemAnalytics;
 }
+
+export const UNLIMITED_BUDGET_RUB = 1_000_000_000;
 
 export interface UserRequest {
   budget: number;
+  budget_unlimited: boolean;
   profile: Profile;
   resolution: Resolution;
   city: string;
@@ -93,6 +100,9 @@ export interface UserRequest {
   need_wifi: boolean;
   quiet_priority: boolean;
   include_delivery: boolean;
+  include_monitor: boolean;
+  auto_budget?: boolean;
+  spec_filters: ComponentSpecFilters;
   pinned_ids: Record<string, string>;
 }
 
@@ -122,6 +132,10 @@ export interface BalanceDiagnostics {
   airflow_status: string;
   clearance_status: string;
   performance_estimate: string;
+  target_gpu_score?: number;
+  target_cpu_score?: number;
+  heatmap_z?: number;
+  corridor_gap?: number;
   warnings: CompatibilityIssue[];
   errors: CompatibilityIssue[];
 }
@@ -133,6 +147,8 @@ export interface StoreMeta {
   delivery: string;
   live_supported: number;
   in_stock_models: number;
+  pc_in_stock_models?: number;
+  monitor_in_stock_models?: number;
   verified_at: number;
   rating?: number;
   years_on_market?: number;
@@ -247,11 +263,29 @@ export interface PowerProfile {
   noise_label: string;
 }
 
+export interface UpgradeStep {
+  priority: number;
+  category: ConfiguratorSlot;
+  label: string;
+  current_name: string;
+  target_name: string;
+  target_id?: string;
+  target_price?: number;
+  gain_label: string;
+  reason: string;
+}
+
+export interface UpgradePlan {
+  summary: string;
+  platform_strengths: string[];
+  steps: UpgradeStep[];
+}
+
 export interface EvaluatedBuild {
   mode: BuildMode;
   mode_title: string;
   mode_subtitle: string;
-  parts: Record<PcCategory, ComponentItem | null>;
+  parts: Record<PcCategory, ComponentItem | null> & { monitor?: ComponentItem | null };
   total_price: number;
   budget_diff: number;
   performance_score: number;
@@ -263,6 +297,7 @@ export interface EvaluatedBuild {
   diagnostics: BalanceDiagnostics;
   explanations: string[];
   part_reasons: Record<string, string>;
+  upgrade_plan?: UpgradePlan;
   store_summary: {
     stores_used: Array<{ store_id: string; store_name: string; count: number; subtotal: number }>;
     store_count: number;
@@ -301,12 +336,123 @@ export interface PriceAlert {
   triggered_at: number;
 }
 
+const BUILDER_SPEC_CATS = new Set<string>(['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor']);
+const FORBIDDEN_KEYS = new Set<string>(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Normalizes single, comma-separated, or array store filter inputs into a sorted canonical key
+ * ('all' or 'compday,dns').
+ */
+export function normalizeStoreFilter(raw: unknown): string {
+  const parts: string[] = [];
+  if (Array.isArray(raw)) {
+    for (const entry of raw) {
+      for (const tok of String(entry ?? '').split(',')) parts.push(tok);
+    }
+  } else if (typeof raw === 'string') {
+    for (const tok of raw.split(',')) parts.push(tok);
+  } else if (raw !== undefined && raw !== null) {
+    for (const tok of String(raw).split(',')) parts.push(tok);
+  }
+  const clean = new Set<string>();
+  for (const p of parts) {
+    const t = p.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (!t) continue;
+    if (t === 'all') return 'all';
+    clean.add(t);
+  }
+  if (!clean.size) return 'all';
+  return [...clean].sort().join(',');
+}
+
+/**
+ * Parses a store filter string into a lowercase Set of store IDs, or null when all stores are allowed.
+ */
+export function parseStoreFilterSet(storeFilter: string): Set<string> | null {
+  const norm = normalizeStoreFilter(storeFilter);
+  if (norm === 'all') return null;
+  return new Set(norm.split(',').filter(Boolean));
+}
+
+/**
+ * Validates and bounds per-component specification filters from untrusted client payloads.
+ */
+export function sanitizeSpecFilters(raw: unknown): ComponentSpecFilters {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: ComponentSpecFilters = {};
+  for (const [rawCat, rawCatMap] of Object.entries(raw as Record<string, unknown>)) {
+    const cat = String(rawCat || '').trim().toLowerCase();
+    if (!BUILDER_SPEC_CATS.has(cat) || FORBIDDEN_KEYS.has(cat)) continue;
+    if (!rawCatMap || typeof rawCatMap !== 'object' || Array.isArray(rawCatMap)) continue;
+    const catOut: Record<string, SpecFilterValue> = {};
+    let fieldCount = 0;
+    for (const [rawKey, rawVal] of Object.entries(rawCatMap as Record<string, unknown>)) {
+      if (fieldCount >= 25) break;
+      const key = String(rawKey || '').trim();
+      if (!key || FORBIDDEN_KEYS.has(key) || !/^[a-z0-9_]{1,40}$/.test(key)) continue;
+      if (!rawVal || typeof rawVal !== 'object' || Array.isArray(rawVal)) continue;
+      const obj = rawVal as Record<string, unknown>;
+      if (obj.kind === 'enum' && Array.isArray(obj.values)) {
+        const vals: string[] = [];
+        const seen = new Set<string>();
+        for (const v of obj.values) {
+          if (vals.length >= 30) break;
+          const s = String(v ?? '').trim().slice(0, 80);
+          if (s && !seen.has(s)) {
+            seen.add(s);
+            vals.push(s);
+          }
+        }
+        if (vals.length) {
+          catOut[key] = { kind: 'enum', values: vals };
+          fieldCount += 1;
+        }
+      } else if (obj.kind === 'range') {
+        const hasMin = obj.min !== undefined && obj.min !== null && obj.min !== '' && Number.isFinite(Number(obj.min));
+        const hasMax = obj.max !== undefined && obj.max !== null && obj.max !== '' && Number.isFinite(Number(obj.max));
+        const min = hasMin ? Number(obj.min) : undefined;
+        const max = hasMax ? Number(obj.max) : undefined;
+        if (min !== undefined || max !== undefined) {
+          catOut[key] = { kind: 'range', ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+          fieldCount += 1;
+        }
+      } else if (obj.kind === 'bool' && typeof obj.value === 'boolean') {
+        catOut[key] = { kind: 'bool', value: obj.value };
+        fieldCount += 1;
+      }
+    }
+    if (Object.keys(catOut).length > 0) {
+      out[cat] = catOut;
+    }
+  }
+  return out;
+}
+
+export function sanitizeHttpUrl(raw: unknown): string {
+  const s = String(raw ?? '').trim();
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'https:' || u.protocol === 'http:') return u.toString();
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function parseUserRequest(raw: Record<string, unknown>): UserRequest {
   const num = (v: unknown, def: number): number => {
     const n = Number(v);
     return Number.isFinite(n) ? Math.trunc(n) : def;
   };
-  const budget = Math.max(45000, Math.min(1200000, num(raw.budget, 160000)));
+  const isUnlimited =
+    Boolean(raw.budget_unlimited) ||
+    raw.budget === 'unlimited' ||
+    raw.budget === 0 ||
+    raw.budget === '0';
+  const budget = isUnlimited
+    ? UNLIMITED_BUDGET_RUB
+    : Math.max(1, Math.min(UNLIMITED_BUDGET_RUB, num(raw.budget, 160000)));
   const p = String(raw.profile || 'gaming');
   const profile: Profile = (['gaming', 'local_ai', 'workstation', 'office', 'all_round'] as const).includes(p as Profile)
     ? (p as Profile)
@@ -345,18 +491,19 @@ export function parseUserRequest(raw: Record<string, unknown>): UserRequest {
 
   return {
     budget,
+    budget_unlimited: isUnlimited,
     profile,
     resolution,
     city: String(raw.city || 'kamensk'),
-    store_filter: String(raw.store_filter || 'all').trim().toLowerCase(),
+    store_filter: normalizeStoreFilter(raw.store_filter),
     target_hz,
     game_genre,
     ai_focus,
     work_focus,
     office_focus,
-    prefer_cuda: raw.prefer_cuda === undefined ? true : Boolean(raw.prefer_cuda),
+    prefer_cuda: profile === 'local_ai' ? (raw.prefer_cuda === undefined ? true : Boolean(raw.prefer_cuda)) : false,
     ray_tracing: Boolean(raw.ray_tracing),
-    min_vram_gb: Math.max(0, num(raw.min_vram_gb, 0)),
+    min_vram_gb: profile === 'local_ai' ? Math.max(0, num(raw.min_vram_gb, 0)) : 0,
     min_ram_gb: Math.max(0, num(raw.min_ram_gb, 0)),
     min_ssd_gb: Math.max(0, num(raw.min_ssd_gb, 0)),
     cpu_brand,
@@ -367,6 +514,9 @@ export function parseUserRequest(raw: Record<string, unknown>): UserRequest {
     need_wifi: Boolean(raw.need_wifi),
     quiet_priority: Boolean(raw.quiet_priority),
     include_delivery: Boolean(raw.include_delivery),
+    include_monitor: Boolean(raw.include_monitor) || Boolean(pinned_ids.monitor),
+    auto_budget: Boolean(raw.auto_budget),
+    spec_filters: sanitizeSpecFilters(raw.spec_filters),
     pinned_ids,
   };
 }

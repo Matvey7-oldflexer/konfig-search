@@ -1,11 +1,11 @@
 import type { BalanceDiagnostics, CompatibilityIssue, ComponentItem, UserRequest } from './types';
+import { type AnalyticsMap, evaluateCpuGpuBalance, getItemAnalytics } from './methodology';
 import {
+  computeEffectiveBalanceGap,
   computePeakPowerW,
   estimateRealWorldPerformance,
-  getProfileCfg,
   requiredPsuWattage,
   scoreCpu,
-  scoreGpu,
   type TotalScores,
 } from './scoring';
 
@@ -19,6 +19,9 @@ export function minPsuTierFor(budget: number, gpu: ComponentItem | null): number
 }
 
 export function minRamGbFor(req: UserRequest, gpu: ComponentItem | null): number {
+  if (req.spec_filters?.ram?.gb) {
+    return req.min_ram_gb || 0;
+  }
   let autoMin = 16;
   if (req.profile === 'local_ai') {
     const vram = gpu ? Number(gpu.specs.vram_gb ?? 12) : 12;
@@ -36,6 +39,7 @@ export function minRamGbFor(req: UserRequest, gpu: ComponentItem | null): number
 }
 
 export function minSsdGbFor(req: UserRequest): number {
+  if (req.spec_filters?.ssd?.gb) return req.min_ssd_gb || 0;
   if (req.min_ssd_gb > 0) return req.min_ssd_gb;
   if ((req.profile === 'local_ai' || req.profile === 'workstation') && req.budget >= 240000) return 2000;
   if (req.budget >= 105000) return 1000;
@@ -51,10 +55,10 @@ export function minAirflowTierFor(cpu: ComponentItem, gpu: ComponentItem | null)
 export function isCpuGpuPairBalanced(
   cpu: ComponentItem,
   gpu: ComponentItem | null,
-  req: UserRequest
+  req: UserRequest,
+  analyticsMap?: AnalyticsMap
 ): [boolean, string[]] {
   const reasons: string[] = [];
-  const cfg = getProfileCfg(req);
 
   if (!gpu) {
     if (req.profile !== 'office') return [false, ['Для выбранного профиля требуется дискретная видеокарта']];
@@ -65,15 +69,18 @@ export function isCpuGpuPairBalanced(
   const vram = Number(gpu.specs.vram_gb ?? 8);
   const cores = Number(cpu.specs.cores ?? 2);
   const cpuPcie = Number(cpu.specs.pcie_gen ?? 4);
-  if (req.min_vram_gb > 0 && vram < req.min_vram_gb) {
-    reasons.push(`VRAM ${vram} ГБ меньше запрошенного минимума ${req.min_vram_gb} ГБ`);
-  }
 
   if (req.profile === 'local_ai') {
+    if (req.min_vram_gb > 0 && vram < req.min_vram_gb) {
+      reasons.push(`VRAM ${vram} ГБ меньше запрошенного минимума ${req.min_vram_gb} ГБ`);
+    }
     if (cores < 6) reasons.push('Для локальных нейросетей нужен минимум 6-ядерный CPU');
     if (cpuPcie < 4) reasons.push('CPU с PCIe 3.0 тормозит загрузку весов моделей в VRAM');
     if (req.prefer_cuda && !gpu.specs.has_cuda && req.budget >= 75000) reasons.push('Выбран приоритет NVIDIA CUDA для нейросетей');
     if (vram < 8) reasons.push('Видеокарта с <8 ГБ VRAM непригодна для локальных нейросетей');
+    else if (req.budget >= 200000 && req.min_vram_gb === 0 && vram < 16) {
+      reasons.push('В бюджете от 200 000 ₽ для локальных нейросетей требуется минимум 16 ГБ VRAM');
+    }
   }
   if (req.profile === 'workstation' || req.profile === 'all_round') {
     if (cores < 6) reasons.push('Для универсальной и рабочей сборки требуется минимум 6-ядерный процессор');
@@ -92,27 +99,19 @@ export function isCpuGpuPairBalanced(
     reasons.push(`Видеокарта ${gpu.name} использует 8 линий PCIe — на процессоре с PCIe 3.0 (${cpu.name}) будет потеря FPS`);
   }
 
-  const sGpu = scoreGpu(gpu, req, cpu);
-  const sCpu = scoreCpu(cpu, req);
-  const ratio = sCpu / Math.max(5, sGpu);
+  const sCpu = scoreCpu(cpu, req, analyticsMap);
+  const rawCpu = getItemAnalytics(cpu, analyticsMap).raw_score;
+  const rawGpu = getItemAnalytics(gpu, analyticsMap).raw_score;
+  const bal = evaluateCpuGpuBalance(rawCpu, rawGpu);
+  const effBal = computeEffectiveBalanceGap(rawCpu, rawGpu, bal, req, gpu);
+  const fmt = (n: number) => Math.round(n).toLocaleString('ru-RU');
 
-  if (ratio < cfg.min_ratio) {
-    reasons.push(`Жёсткий ботлнек CPU: индекс CPU (${Math.round(sCpu)}) слишком слаб для GPU (${Math.round(sGpu)}), соотношение ${ratio.toFixed(2)} < ${cfg.min_ratio.toFixed(2)}`);
-  }
-  if (ratio > cfg.max_ratio && req.profile !== 'office') {
-    reasons.push(`Обратный перекос: CPU (${Math.round(sCpu)}) чрезмерно избыточен для GPU (${Math.round(sGpu)})`);
-  }
-  if (cpu.tier < gpu.tier - cfg.max_tier_gap) {
-    reasons.push(`Несоответствие классов: CPU класса ${cpu.tier} не раскрывает GPU класса ${gpu.tier}`);
-  }
-
-  const gpuShare = gpu.price / Math.max(30000, req.budget);
-  const cpuShare = cpu.price / Math.max(30000, req.budget);
-  if (gpuShare > cfg.max_gpu_share) {
-    reasons.push(`Перекос бюджета: видеокарта съедает ${Math.round(gpuShare * 100)}% бюджета (лимит ${Math.round(cfg.max_gpu_share * 100)}%)`);
-  }
-  if (cpuShare < cfg.min_cpu_share && cpu.tier < 4) {
-    reasons.push(`Слишком дешёвый процессор (${(cpuShare * 100).toFixed(1)}% бюджета, минимум ${Math.round(cfg.min_cpu_share * 100)}%)`);
+  if (sCpu < 12) {
+    reasons.push(`Критически слабый CPU (${Math.round(sCpu)}/100 по PassMark) — вызовет тяжёлый ботлнек`);
+  } else if (effBal.gap > 28) {
+    reasons.push(
+      `Выход за баланс: GPU ${fmt(rawGpu)} G3D при цели ≥ ${fmt(bal.target_gpu)} (CPU Mark ${fmt(rawCpu)} × 1,25), отклонение ${effBal.gap}%`
+    );
   }
 
   return [reasons.length === 0, reasons];
@@ -120,11 +119,13 @@ export function isCpuGpuPairBalanced(
 
 export function auditBuild(
   parts: Record<string, ComponentItem | null>,
-  req: UserRequest
+  req: UserRequest,
+  analyticsMap?: AnalyticsMap,
+  opts?: { monitorStoreFallback?: boolean }
 ): [CompatibilityIssue[], CompatibilityIssue[]] {
   const errors: CompatibilityIssue[] = [];
   const warnings: CompatibilityIssue[] = [];
-  const { cpu, gpu, mobo, ram, ssd, psu, cooler, case: pcCase } = parts;
+  const { cpu, gpu, mobo, ram, ssd, psu, cooler, case: pcCase, monitor } = parts;
 
   if (!cpu || !mobo || !ram || !ssd || !psu || !cooler || !pcCase) {
     errors.push({ severity: 'error', code: 'MISSING_PART', title: 'Неполный комплект', detail: 'В сборке отсутствуют обязательные комплектующие.', categories: [] });
@@ -247,15 +248,57 @@ export function auditBuild(
     warnings.push({ severity: 'warning', code: 'LOW_SSD', title: 'Малый объём SSD', detail: `Выбрано ${ssd.specs.gb} ГБ, рекомендуется от ${reqSsd} ГБ.`, categories: ['ssd'] });
   }
 
-  const [okPair, pairReasons] = isCpuGpuPairBalanced(cpu, gpu ?? null, req);
+  const [okPair, pairReasons] = isCpuGpuPairBalanced(cpu, gpu ?? null, req, analyticsMap);
   if (!okPair) {
     for (const reason of pairReasons) {
       errors.push({ severity: 'error', code: 'CPU_GPU_IMBALANCE', title: 'Дисбаланс связки CPU ↔ GPU', detail: reason, categories: ['cpu', 'gpu'] });
     }
   }
 
-  if (totalPrice > req.budget) {
+  if (!req.budget_unlimited && totalPrice > req.budget) {
     warnings.push({ severity: 'warning', code: 'OVER_BUDGET', title: 'Превышение бюджета', detail: `Итоговая сумма ${fmtRub(totalPrice)} ₽ превышает бюджет ${fmtRub(req.budget)} ₽ на ${fmtRub(totalPrice - req.budget)} ₽.`, categories: [] });
+  }
+
+  if (monitor) {
+    if (opts?.monitorStoreFallback) {
+      warnings.push({
+        severity: 'warning',
+        code: 'MONITOR_STORE_FALLBACK',
+        title: 'Монитор подобран из другого магазина',
+        detail: 'В выбранных магазинах нет мониторов в наличии — добавлен оптимальный вариант из другого магазина.',
+        categories: ['monitor'],
+      });
+    }
+    const diagIn = Number(monitor.specs.diagonal_in ?? 0);
+    const resTier = String(monitor.specs.res_tier || '');
+    const hz = Number(monitor.specs.refresh_hz ?? 0);
+    if (diagIn >= 27 && resTier === 'Full HD') {
+      warnings.push({
+        severity: 'warning',
+        code: 'MONITOR_LOW_PPI',
+        title: 'Крупный пиксель (27"+ Full HD)',
+        detail: 'На диагонали от 27" с разрешением Full HD заметна зернистость текста — для 27" комфортнее 2K QHD.',
+        categories: ['monitor'],
+      });
+    }
+    if (hz >= 144 && !monitor.specs.has_dp && !monitor.specs.has_hdmi) {
+      warnings.push({
+        severity: 'warning',
+        code: 'MONITOR_PORT_LIMIT',
+        title: 'Нет подтверждённого DisplayPort / HDMI',
+        detail: `Монитор ${monitor.name} (${hz} Гц) не имеет подтверждённого DP/HDMI в карточке.`,
+        categories: ['monitor'],
+      });
+    }
+    if (req.profile === 'gaming' && resTier === '4K UHD' && gpu && Number(gpu.specs.vram_gb ?? 8) < 12) {
+      warnings.push({
+        severity: 'warning',
+        code: 'MONITOR_GPU_RES_MISMATCH',
+        title: '4K-монитор при видеокарте <12 ГБ VRAM',
+        detail: `Для 4K-игр на ${monitor.name} рекомендуется видеокарта от 12–16 ГБ VRAM (выбрана ${gpu.name}).`,
+        categories: ['monitor', 'gpu'],
+      });
+    }
   }
 
   return [errors, warnings];
@@ -264,7 +307,9 @@ export function auditBuild(
 export function buildDiagnosticsAndExplanations(
   parts: Record<string, ComponentItem | null>,
   scores: TotalScores,
-  req: UserRequest
+  req: UserRequest,
+  analyticsMap?: AnalyticsMap,
+  opts?: { monitorStoreFallback?: boolean }
 ): [BalanceDiagnostics, string[], Record<string, string>] {
   const cpu = parts.cpu!;
   const gpu = parts.gpu ?? null;
@@ -274,24 +319,21 @@ export function buildDiagnosticsAndExplanations(
   const psu = parts.psu!;
   const cooler = parts.cooler!;
   const pcCase = parts.case!;
+  const monitor = parts.monitor ?? null;
 
-  const [errors, warnings] = auditBuild(parts, req);
+  const [errors, warnings] = auditBuild(parts, req, analyticsMap, opts);
   const totalPrice = Object.values(parts).reduce((s, p) => s + (p ? p.price : 0), 0);
-  const cfg = getProfileCfg(req);
   const ratio = scores.ratio;
-  const ideal = cfg.ideal_ratio;
-
+  const ideal = 0.8;
+  const aCpu = getItemAnalytics(cpu, analyticsMap);
+  const aGpu = gpu ? getItemAnalytics(gpu, analyticsMap) : null;
+  const bal = aGpu ? evaluateCpuGpuBalance(aCpu.raw_score, aGpu.raw_score) : null;
+  const effBal = aGpu ? computeEffectiveBalanceGap(aCpu.raw_score, aGpu.raw_score, bal!, req, gpu) : null;
   const cpuGpuStatus = !gpu
     ? 'Встроенная графика (iGPU)'
-    : Math.abs(ratio - ideal) <= 0.16
-      ? 'Идеальный баланс CPU ↔ GPU'
-      : ratio < ideal - 0.24
-        ? 'Ботлнек процессора'
-        : ratio < ideal - 0.16
-          ? 'Лёгкий упор в GPU (норма)'
-          : ratio > ideal + 0.3
-            ? 'Запас по процессору'
-            : 'Отличный баланс с запасом CPU';
+    : effBal!.ceilingSaturated
+      ? 'Флагманская связка без ботлнека'
+      : bal!.status;
 
   const peakW = computePeakPowerW(cpu, gpu);
   const psuW = Number(psu.specs.wattage ?? 600);
@@ -311,7 +353,7 @@ export function buildDiagnosticsAndExplanations(
   const coolerStatus = `Кулер ${coolerTdp} Вт на CPU ${cpuPl2} Вт (запас ${coolerMargin}×, ${cooler.specs.noise_dba} дБА)`;
 
   const effPcie = Math.min(Number(cpu.specs.pcie_gen ?? 4), Number(mobo.specs.pcie_gen ?? 4));
-  const pcieStatus = effPcie >= 4 ? `PCIe ${effPcie}.0 · без потерь пропускной способности` : 'PCIe 3.0 (ограничение для современных x8 GPU)';
+  const pcieStatus = effPcie >= 4 ? `PCIe ${effPcie}.0, без потерь пропускной способности` : 'PCIe 3.0 (ограничение для современных x8 GPU)';
   const ramStatus = `${ram.specs.gb} ГБ (${ram.specs.sticks} планки, ${ram.specs.ram_type}-${ram.specs.mhz} CL${ram.specs.cl})`;
   const airTier = Number(pcCase.specs.airflow_tier ?? 1);
   const airflowStatus =
@@ -327,17 +369,10 @@ export function buildDiagnosticsAndExplanations(
     ? `GPU ${gpuLen} мм / корпус до ${maxGpu} мм (запас ${maxGpu - gpuLen} мм)`
     : `Запас под будущую GPU до ${maxGpu} мм`;
 
-  let ratioPenalty = 0;
-  if (gpu) {
-    if (ratio < ideal) ratioPenalty = Math.min(48, (ideal - ratio) * 65);
-    else {
-      const surplus = Math.max(0, ratio - ideal - (req.profile === 'local_ai' ? 0.2 : 0.08));
-      ratioPenalty = Math.min(35, surplus * (req.profile === 'local_ai' ? 18 : 42));
-    }
-  }
+  const ratioPenalty = !gpu ? 0 : Math.min(45, scores.corridor_gap * 1.1);
 
   let balanceIndex = 100 - ratioPenalty - errors.length * 22 - warnings.length * 6;
-  if (scores.q_rel < 70) balanceIndex -= (70 - scores.q_rel) * 0.4;
+  if (scores.q_rel < 70) balanceIndex -= (70 - scores.q_rel) * 0.35;
   balanceIndex = Math.round(Math.max(10, Math.min(100, balanceIndex)) * 10) / 10;
 
   const perfEst = estimateRealWorldPerformance(parts, req, scores.p_core);
@@ -359,28 +394,47 @@ export function buildDiagnosticsAndExplanations(
     airflow_status: airflowStatus,
     clearance_status: clearanceStatus,
     performance_estimate: perfEst,
+    target_gpu_score: scores.target_gpu,
+    target_cpu_score: scores.target_cpu,
+    heatmap_z: scores.heart_z,
+    corridor_gap: scores.corridor_gap,
     warnings,
     errors,
   };
 
   const explanations = [
-    `Связка ${cpu.name} + ${gpu ? gpu.name : 'встроенная графика'} прошла проверку баланса (индекс гармонии ${balanceIndex}/100, ${cpuGpuStatus.toLowerCase()}).`,
+    `Связка ${cpu.name} (${aCpu.score}/100, PassMark ${Math.round(aCpu.raw_score).toLocaleString('ru-RU')}) + ${gpu ? `${gpu.name} (${aGpu!.score}/100, PassMark ${Math.round(aGpu!.raw_score).toLocaleString('ru-RU')})` : 'встроенная графика'} — ${cpuGpuStatus.toLowerCase()} (Z=${scores.heart_z}).`,
     `Питание и термопакет согласованы: пиковая нагрузка ~${peakW} Вт на БП ${psuW} Вт (${psuLoadPct}%, ${psu.specs.tier_label}), кулер с запасом ${coolerMargin}×.`,
     perfEst,
   ];
 
   const partReasons: Record<string, string> = {
-    cpu: `${cpu.specs.cores} ядер/${cpu.specs.threads} потоков, PCIe ${cpu.specs.pcie_gen}.0 — сбалансирован под ${gpu ? 'выбранную GPU' : 'задачи'} без ботлнека.`,
+    cpu: effBal?.ceilingSaturated
+      ? `PassMark ${Math.round(aCpu.raw_score).toLocaleString('ru-RU')} (балл ${aCpu.score}/100, выгода ${aCpu.benefit}/100) — флагманский CPU без ботлнека для топовой GPU.`
+      : `PassMark ${Math.round(aCpu.raw_score).toLocaleString('ru-RU')} (балл ${aCpu.score}/100, выгода ${aCpu.benefit}/100) — целевой G3D Mark видеокарты ≥ ${Math.round(scores.target_gpu).toLocaleString('ru-RU')}.`,
     gpu: gpu
-      ? `${gpu.specs.vram_gb} ГБ VRAM, шина ${gpu.specs.mem_bw_gbs} ГБ/с — оптимум под ${req.profile === 'gaming' ? (req.resolution === '4k' ? '4K' : req.resolution) : req.profile === 'local_ai' ? 'локальные нейросети' : 'рабочие задачи'}.`
+      ? `PassMark ${Math.round(aGpu!.raw_score).toLocaleString('ru-RU')} (балл ${aGpu!.score}/100, выгода ${aGpu!.benefit}/100) — оптимальный CPU Mark ≤ ${Math.round(scores.target_cpu).toLocaleString('ru-RU')}.`
       : 'Используется встроенная графика CPU — не переплачиваем за лишнюю дискретную карту.',
     mobo: `Сокет ${mobo.specs.socket}, ${mobo.specs.ram_type}, VRM ур. ${mobo.specs.vrm_tier} (${mobo.specs.has_wifi ? 'с Wi-Fi' : 'без Wi-Fi'}) — стабильно держит ${cpu.name}.`,
     ram: `Двухканал ${ram.specs.gb} ГБ (${ram.specs.ram_type}-${ram.specs.mhz} CL${ram.specs.cl}) — без просадок по пропускной способности.`,
     ssd: `NVMe PCIe ${ssd.specs.pcie_gen}.0 на ${ssd.specs.gb} ГБ (${ssd.specs.read_mbs} МБ/с, ресурс ${ssd.specs.tbw} TBW).`,
     psu: `${psuW} Вт (${psu.specs.tier_label}), нагрузка ${psuLoadPct}% — тихая работа и защита от скачков питания.`,
     cooler: `Рассеивает до ${coolerTdp} Вт при ${cooler.specs.noise_dba} дБА — комфортный запас для ${cpu.name}.`,
-    case: `Вмещает GPU до ${maxGpu} мм и кулер до ${pcCase.specs.max_cooler_height_mm} мм · ${airflowStatus}.`,
+    case: `Вмещает GPU до ${maxGpu} мм и кулер до ${pcCase.specs.max_cooler_height_mm} мм, ${airflowStatus}.`,
   };
+
+  if (monitor) {
+    const monParts = [
+      monitor.specs.diagonal_in ? `${monitor.specs.diagonal_in}"` : null,
+      monitor.specs.resolution || monitor.specs.res_tier || null,
+      monitor.specs.panel_type ? String(monitor.specs.panel_type) : null,
+      monitor.specs.refresh_hz ? `${monitor.specs.refresh_hz} Гц` : null,
+      monitor.specs.has_dp ? 'DisplayPort' : null,
+      monitor.specs.has_usbc ? 'USB-C' : null,
+    ].filter(Boolean);
+    partReasons.monitor = `Экран ${monParts.join(', ') || monitor.name} — согласован с профилем и бюджетом сборки.`;
+    explanations.push(`Монитор в комплекте: ${monitor.name} (${monParts.slice(0, 4).join(', ')}).`);
+  }
 
   return [diagnostics, explanations, partReasons];
 }
@@ -389,10 +443,11 @@ export function checkSwapCandidate(
   baseParts: Record<string, ComponentItem | null>,
   category: string,
   candidate: ComponentItem | null,
-  req: UserRequest
+  req: UserRequest,
+  analyticsMap?: AnalyticsMap
 ): { compatible: boolean; status: 'ok' | 'warning' | 'error'; reason: string; detail: string } {
   const trial = { ...baseParts, [category]: candidate };
-  const [errors, warnings] = auditBuild(trial, req);
+  const [errors, warnings] = auditBuild(trial, req, analyticsMap);
   const relErrors = errors.filter((e) => !e.categories.length || e.categories.includes(category));
   const relWarnings = warnings.filter((w) => !w.categories.length || w.categories.includes(category));
 

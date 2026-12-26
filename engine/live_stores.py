@@ -381,7 +381,146 @@ def _token_in_title(token: str, title_low: str, compact_low: str) -> bool:
     return (t in title_low) or (t.replace(" ", "") in compact_low)
 
 
-def matches_canonical_model(listing: RawStoreListing, model: dict[str, Any]) -> bool:
+def _extract_ssd_capacity_gb(title_low: str) -> list[int]:
+    cleaned = re.sub(r"tbw\s*[-:]?\s*\d+\s*(?:tb|тб|gb|гб)", " ", title_low)
+    caps: list[int] = []
+    for m in re.finditer(r"(?<![0-9])(\d{3,4})\s*(?:gb|гб|g)(?![a-zа-я0-9])", cleaned):
+        val = int(m.group(1))
+        if val in (120, 128, 240, 250, 256, 480, 500, 512, 960, 1000, 1024, 1920, 2000, 2048, 3840, 4000, 4096, 8000):
+            caps.append(val)
+    for m in re.finditer(r"(?<![0-9.,])([1248])\s*(?:tb|тб)(?![a-zа-я0-9])", cleaned):
+        caps.append(int(m.group(1)) * 1000)
+    return caps
+
+
+def validate_canonical_specs(
+    cat: str,
+    title: str,
+    model: dict[str, Any],
+    parsed_specs: dict[str, Any] | None = None,
+) -> bool:
+    """Rejects offers whose title or structured specs contradict canonical model specs (K01)."""
+    t = " " + title.lower().replace("ё", "е") + " "
+    sp = model.get("specs") or {}
+    ext = parsed_specs or {}
+    cid = model.get("id", "")
+
+    if cat == "ssd":
+        if str(sp.get("interface") or "").lower() == "nvme":
+            if re.search(r'\bsata\b|2\.5["\s]|\bm\.?sata\b|внешн|external|portable|\bu\.2\b|сервер|uv500|lt22|lt23|ast280|nt-1tb|\ba55\b|sa400|exegate', t):
+                return False
+        gb = int(sp.get("gb") or 0)
+        if gb > 0:
+            caps = _extract_ssd_capacity_gb(t)
+            bands = {
+                500: (450, 520),
+                1000: (950, 1050),
+                2000: (1900, 2100),
+                4000: (3800, 4200),
+            }
+            lo, hi = bands.get(gb, (int(gb * 0.85), int(gb * 1.15)))
+            if not caps or not any(lo <= c <= hi for c in caps):
+                return False
+        req_gen = int(sp.get("pcie_gen") or 0)
+        is_gen3 = bool(re.search(
+            r"pcie\s*3\.0|pci-e\s*3\.0|\bgen\s*3\b|legend\s*700|legend\s*710|as2280p4|\bnv2000\b|\bnv3000\b|\bp300\b|\bp320\b|\bmp33\b|\bsn570\b|\be1000\b|\bsi512\b|\bsi1024\b|\bne-1tb\b",
+            t,
+        ))
+        is_gen5 = bool(re.search(r"pcie\s*5\.0|pci-e\s*5\.0|\bgen\s*5\b|9100\s*pro|\bt700\b|\bt705\b|mp700|sn8100|vp14000", t))
+        if req_gen == 4 and (is_gen3 or is_gen5):
+            return False
+        if req_gen == 5 and is_gen3:
+            return False
+
+    elif cat == "mobo":
+        req_ram = str(sp.get("ram_type") or "").upper()
+        ext_ram = str(ext.get("ram_type") or "").upper()
+        has_d4 = ext_ram == "DDR4" or bool(re.search(r"(?<![a-z0-9])(ddr4|d4)(?![a-z0-9])", t))
+        has_d5 = ext_ram == "DDR5" or bool(re.search(r"(?<![a-z0-9])(ddr5|d5)(?![a-z0-9])", t))
+        if req_ram == "DDR4" and has_d5:
+            return False
+        if req_ram == "DDR5" and has_d4:
+            return False
+
+        req_ff = str(sp.get("form_factor") or "")
+        ext_ff = str(ext.get("form_factor") or "")
+        is_itx = ext_ff.upper() in ("ITX", "MINI-ITX") or bool(re.search(r"\bmini[\s-]*itx\b|\bitx\b|\b[abxhz]\d{3}i\b", t))
+        is_matx = (not is_itx) and (
+            ext_ff.lower() in ("matx", "micro-atx", "microatx")
+            or bool(re.search(r"\bmicro[\s-]*atx\b|\bmatx\b|\b[abxhz]\d{3}m[a-z0-9-]*\b", t))
+        )
+        is_atx = (not is_itx and not is_matx) and (
+            ext_ff.upper() in ("ATX", "E-ATX", "STANDARD-ATX")
+            or bool(re.search(r"\bstandard[\s-]*atx\b|\be-?atx\b|\b(?:tomahawk|gaming x|ds3h gen5|b550-plus|b550 gaming|b760-p|b760 gaming plus|pro-s|eagle ax)\b", t))
+        )
+        if req_ff == "ATX" and (is_matx or is_itx):
+            return False
+        if req_ff == "mATX" and (is_atx or is_itx):
+            return False
+
+    elif cat == "psu":
+        req_w = int(sp.get("wattage") or 0)
+        if req_w > 0 and cid != "psu_junk_650w_trap":
+            mw = re.search(r"(?<![0-9])(\d{3,4})\s*(?:w|вт)(?![a-zа-я0-9])|\b(?:pf|pk|pq|pn)(\d{3,4})\b", t)
+            tw = int(ext.get("wattage") or (mw.group(1) or mw.group(2) if mw else 0) or 0)
+            if tw > 0 and tw != req_w:
+                return False
+
+    elif cat == "ram":
+        if re.search(r"sodimm|so-dimm|\becc\b|\brdimm\b|\blrdimm\b|серверн", t):
+            return False
+        req_ram = str(sp.get("ram_type") or "").upper()
+        ext_ram = str(ext.get("ram_type") or "").upper()
+        if req_ram == "DDR4" and (ext_ram == "DDR5" or "ddr5" in t):
+            return False
+        if req_ram == "DDR5" and (ext_ram == "DDR4" or "ddr4" in t):
+            return False
+        req_gb = int(sp.get("gb") or 0)
+        ext_gb = int(ext.get("gb") or 0)
+        if req_gb > 0 and ext_gb > 0 and ext_gb != req_gb:
+            return False
+
+    elif cat == "cpu":
+        if cid == "cpu_r5_7600" and re.search(r"7600x|7600xt|7600x3d", t):
+            return False
+
+    return True
+
+
+def canonical_specificity(model: dict[str, Any]) -> tuple[float, float, str]:
+    rules = model.get("match_rules") or {}
+    all_cnt = len(rules.get("all") or [])
+    any_cnt = len(rules.get("any") or [])
+    ex_cnt = len(rules.get("exclude") or [])
+    sp = model.get("specs") or {}
+    score = all_cnt * 3.0 + (1.5 if any_cnt else 0.0) + min(ex_cnt, 10) * 0.25
+    if sp.get("form_factor"):
+        score += 1.0
+    if sp.get("pcie_gen"):
+        score += 0.5
+    if " " in str(model.get("id", "")) or "_atx" in str(model.get("id", "")) or "7600x" in str(model.get("id", "")):
+        score += 0.5
+    span = float(int(rules.get("max_price") or 2_000_000) - int(rules.get("min_price") or 0))
+    return (score, -span, str(model.get("id") or ""))
+
+
+def _normalize_match_title(cat: str, raw_title: str) -> str:
+    """Normalizes DNS-style Russian units and strips CPU spec brackets before token matching."""
+    t = str(raw_title or "").lower().replace("ё", "е")
+    if cat == "cpu":
+        t = re.sub(r"\[[^\]]*\]", " ", t)
+    t = re.sub(r"(\d+)\s*гб\s*[xх*]\s*(\d+)\s*шт", lambda m: f" {m.group(2)}x{m.group(1)}gb ", t)
+    t = re.sub(r"(\d+)\s*гб", r"\1gb", t)
+    t = re.sub(r"(\d+)\s*тб", r"\1tb", t)
+    t = re.sub(r"(\d+)\s*мгц", r"\1mhz", t)
+    return " " + re.sub(r"\s+", " ", t).strip() + " "
+
+
+def matches_canonical_model(
+    listing: RawStoreListing,
+    model: dict[str, Any],
+    parsed_specs: dict[str, Any] | None = None,
+) -> bool:
     if listing.category != model["category"]:
         return False
 
@@ -391,7 +530,7 @@ def matches_canonical_model(listing: RawStoreListing, model: dict[str, Any]) -> 
     if not (min_p <= listing.price <= max_p):
         return False
 
-    title_low = " " + listing.raw_title.lower().replace("ё", "е") + " "
+    title_low = _normalize_match_title(listing.category, listing.raw_title)
     compact_low = re.sub(r"\s+", "", title_low)
 
     # Reject prebuilt PCs, laptops, cables, used items globally
@@ -415,7 +554,20 @@ def matches_canonical_model(listing: RawStoreListing, model: dict[str, Any]) -> 
         if not any(_token_in_title(tok, title_low, compact_low) for tok in any_toks):
             return False
 
-    return True
+    return validate_canonical_specs(listing.category, listing.raw_title, model, parsed_specs)
+
+
+def select_best_canonical_model(
+    listing: RawStoreListing,
+    models_in_cat: list[dict[str, Any]],
+    parsed_specs: dict[str, Any] | None = None,
+) -> dict[str, Any] | None:
+    """Picks at most one canonical archetype per SKU listing using specificity ranking (K07)."""
+    matches = [m for m in models_in_cat if matches_canonical_model(listing, m, parsed_specs)]
+    if not matches:
+        return None
+    matches.sort(key=canonical_specificity, reverse=True)
+    return matches[0]
 
 
 def sync_all_live_stores(models: list[dict[str, Any]]) -> dict[str, Any]:
@@ -449,37 +601,40 @@ def sync_all_live_stores(models: list[dict[str, Any]]) -> dict[str, Any]:
                 "errors": errs,
             }
 
-    # Index listings by category for instant matching
-    by_cat: dict[str, list[RawStoreListing]] = {}
-    for lst in all_listings:
-        by_cat.setdefault(lst.category, []).append(lst)
+    models_by_cat: dict[str, list[dict[str, Any]]] = {}
+    for m in models:
+        models_by_cat.setdefault(m["category"], []).append(m)
 
-    # Best (cheapest verified in-stock) offer per (hardware_id, store_id)
+    # Best (cheapest verified in-stock) offer per (hardware_id, store_id) with strict (store_id, url) exclusivity
     best_offers: dict[tuple[str, str], dict[str, Any]] = {}
     matched_models_set: set[str] = set()
+    claimed_skus: set[tuple[str, str]] = set()
 
-    for model in models:
-        hw_id = model["id"]
-        cat_listings = by_cat.get(model["category"], [])
-        for lst in cat_listings:
-            if not matches_canonical_model(lst, model):
-                continue
-            key = (hw_id, lst.store_id)
-            prev = best_offers.get(key)
-            if prev is None or lst.price < prev["price"]:
-                best_offers[key] = {
-                    "hardware_id": hw_id,
-                    "store_id": lst.store_id,
-                    "store_name": lst.store_name,
-                    "price": lst.price,
-                    "in_stock": True,
-                    "url": lst.url,
-                    "raw_title": lst.raw_title,
-                    "image_url": lst.image_url,
-                    "verified_at": now,
-                    "is_live_verified": True,
-                }
-                matched_models_set.add(hw_id)
+    for lst in all_listings:
+        sku_key = (lst.store_id, lst.url or lst.raw_title)
+        if sku_key in claimed_skus:
+            continue
+        winner = select_best_canonical_model(lst, models_by_cat.get(lst.category, []))
+        if not winner:
+            continue
+        claimed_skus.add(sku_key)
+        hw_id = winner["id"]
+        key = (hw_id, lst.store_id)
+        prev = best_offers.get(key)
+        if prev is None or lst.price < prev["price"]:
+            best_offers[key] = {
+                "hardware_id": hw_id,
+                "store_id": lst.store_id,
+                "store_name": lst.store_name,
+                "price": lst.price,
+                "in_stock": True,
+                "url": lst.url,
+                "raw_title": lst.raw_title,
+                "image_url": lst.image_url,
+                "verified_at": now,
+                "is_live_verified": True,
+            }
+            matched_models_set.add(hw_id)
 
     for (_, sid) in best_offers:
         if sid in store_stats:

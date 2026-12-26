@@ -28,9 +28,6 @@ HEADERS = {
 SOURCES: list[tuple[str, str, str]] = [
     ("monitor", "monitor", "https://www.compday.ru/monitory/"),
     ("laptop", "laptop", "https://www.compday.ru/noutbuki/"),
-    ("peripheral", "keyboard", "https://www.compday.ru/periferiya-dlya-pk/klaviatury/"),
-    ("peripheral", "mouse", "https://www.compday.ru/periferiya-dlya-pk/myshi/"),
-    ("peripheral", "headset", "https://www.compday.ru/periferiya-dlya-pk/naushniki-i-garnitury/"),
 ]
 
 KNOWN_BRANDS = [
@@ -331,95 +328,14 @@ def _parse_laptop(title: str, desc: str, price: int) -> dict[str, Any] | None:
     }
 
 
-def _parse_keyboard(title: str, desc: str, price: int) -> dict[str, Any] | None:
-    low = f"{title} {desc}".lower()
-    if price < 700 or len(desc) < 12 or "накладка" in low or "кейкап" in low:
-        return None
-    wireless = "беспровод" in low or "bluetooth" in low or "радиоканал" in low
-    mechanical = "механич" in low or "оптико-мех" in low or "switch" in low or "red " in low or "brown" in low
-    backlight = "подсветк" in low or "rgb" in low
-    numpad = "цифровой блок" in low or "полноразмер" in low
-    is_combo = "+ мышь" in low or "набор" in low or "комплект" in low
-    switch_type = "Механическая" if mechanical else ("Ножничная" if "ножнич" in low else "Мембранная")
-    conn = "Беспроводная" if wireless else "Проводная USB"
-    score = (45 if mechanical else 28) + (22 if wireless else 10) + (15 if backlight else 5) + min(18, price // 700)
-    return {
-        "specs": {
-            "switch_type": switch_type,
-            "connection": conn,
-            "wireless": wireless,
-            "backlight": backlight,
-            "numpad": numpad,
-            "is_combo": is_combo,
-        },
-        "benchmarks": {"overall_score": min(100, score)},
-        "tier": 4 if (mechanical and wireless) else (3 if mechanical or price >= 4500 else (2 if wireless or backlight else 1)),
-    }
-
-
-def _parse_mouse(title: str, desc: str, price: int) -> dict[str, Any] | None:
-    low = f"{title} {desc}".lower()
-    if price < 500 or len(desc) < 12 or "коврик" in low or "глайд" in low:
-        return None
-    wireless = "беспровод" in low or "bluetooth" in low or "радиоканал" in low
-    dpi_m = re.search(r"(\d{3,5})\s*dpi", low)
-    dpi = int(dpi_m.group(1)) if dpi_m else 1600
-    is_gaming = dpi >= 6000 or "игров" in low or "gaming" in low or "rgb" in low
-    conn = "Bluetooth + Радио" if ("bluetooth" in low and "радиоканал" in low) else ("Bluetooth" if "bluetooth" in low else ("Радиоканал 2.4 ГГц" if wireless else "Проводная USB"))
-    score = min(100, 28 + (24 if wireless else 10) + min(34, int(dpi / 500)) + (14 if is_gaming else 6))
-    return {
-        "specs": {
-            "dpi": dpi,
-            "connection": conn,
-            "wireless": wireless,
-            "is_gaming": is_gaming,
-            "sensor": "Лазерная" if "лазер" in low else "Оптическая",
-        },
-        "benchmarks": {"overall_score": score},
-        "tier": 4 if (wireless and dpi >= 12000) else (3 if dpi >= 8000 or price >= 4000 else (2 if wireless or dpi >= 3200 else 1)),
-    }
-
-
-def _parse_headset(title: str, desc: str, price: int) -> dict[str, Any] | None:
-    low = f"{title} {desc}".lower()
-    if price < 900 or len(desc) < 15 or "подставка" in low or "амбушюр" in low or "кабель" in low:
-        return None
-    wireless = "беспровод" in low or "bluetooth" in low or "tws" in low or "радиоканал" in low
-    has_mic = "микрофон" in low or "гарнитур" in low
-    form = "TWS-вкладыши" if ("tws" in low or "затычк" in low or "внутриканал" in low) else ("Накладные" if "накладн" in low else "Полноразмерные")
-    imp_m = re.search(r"(\d{2,3})\s*ом", low)
-    impedance = int(imp_m.group(1)) if imp_m else 32
-    has_anc = "шумоподавлен" in low or "anc" in low
-    conn = "Bluetooth / TWS" if ("bluetooth" in low or "tws" in low) else ("Радиоканал 2.4 ГГц" if wireless else ("USB" if "usb" in low else "3.5 мм Jack"))
-    score = min(100, 30 + (20 if wireless else 12) + (18 if has_anc else 6) + (12 if form == "Полноразмерные" else 8) + min(20, price // 1000))
-    return {
-        "specs": {
-            "form_factor": form,
-            "connection": conn,
-            "wireless": wireless,
-            "has_mic": has_mic,
-            "has_anc": has_anc,
-            "impedance_ohm": impedance,
-        },
-        "benchmarks": {"overall_score": score},
-        "tier": 4 if (price >= 8000 or has_anc) else (3 if price >= 3500 else (2 if wireless or has_mic else 1)),
-    }
-
-
 PARSERS = {
     "monitor": _parse_monitor,
     "laptop": _parse_laptop,
-    "keyboard": _parse_keyboard,
-    "mouse": _parse_mouse,
-    "headset": _parse_headset,
 }
 
 CAPS = {
     "monitor": 180,
     "laptop": 160,
-    "keyboard": 80,
-    "mouse": 90,
-    "headset": 90,
 }
 
 

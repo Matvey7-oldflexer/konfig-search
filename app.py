@@ -1,7 +1,8 @@
-"""Local HTTP API & Web UI server for the AAA Russian Multi-Store PC Configurator.
+"""Legacy local PC-builder-only HTTP server.
 
-Zero external dependencies: Python stdlib (ThreadingHTTPServer + SQLite + Live Multi-Store Sync).
-Start with: python app.py
+The primary full-platform runtime (Catalog, Search, Deals, Configurator, Price Sniper,
+Garage, HttpOnly Sessions, and D1 database) runs via Cloudflare Workers:
+  npx wrangler dev --local --port 8787
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ if str(ROOT) not in sys.path:
 from engine.catalog_store import CatalogStore
 from engine.delivery import calculate_build_delivery
 from engine.live_stores import sync_all_live_stores
+from engine.methodology import build_cpu_gpu_heatmap, compute_catalog_analytics, get_item_analytics
 from engine.models import UserRequest
 from engine.solver import PCBuildSolver
 from engine.yandex_market_adapter import YandexMarketAdapter
@@ -81,9 +83,9 @@ def _run_live_sync_bg() -> None:
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    """REST JSON API + static file server."""
+    """REST JSON API + static file server (legacy PC-builder-only local server)."""
 
-    server_version = "KonfigPC/2.0"
+    server_version = "KonfigPC/4.5.0-local-legacy"
 
     def log_message(self, format: str, *args: Any) -> None:
         sys.stdout.write(f"[HTTP] {self.address_string()} - {format % args}\n")
@@ -109,7 +111,8 @@ class AppHandler(BaseHTTPRequestHandler):
             rel_path = "index.html"
         rel_path = rel_path.lstrip("/")
         target = (STATIC_DIR / rel_path).resolve()
-        if not str(target).startswith(str(STATIC_DIR.resolve())) or not target.is_file():
+        static_root = STATIC_DIR.resolve()
+        if not target.is_relative_to(static_root) or not target.is_file():
             self._send_json({"ok": False, "error": "Not found"}, HTTPStatus.NOT_FOUND)
             return
         ctype, _ = mimetypes.guess_type(str(target))
@@ -134,6 +137,8 @@ class AppHandler(BaseHTTPRequestHandler):
             self._send_json(
                 {
                     "ok": True,
+                    "version": "4.5.0",
+                    "mode": "local_legacy_pc_builder_only",
                     "catalog_version": store.version,
                     "stores": store.list_stores(),
                     "cities": store.list_cities(),
@@ -183,12 +188,34 @@ class AppHandler(BaseHTTPRequestHandler):
             sf = qs.get("store_filter", ["all"])[0]
             category = qs.get("category", [""])[0]
             catalog = store.get_catalog_by_category(city, store_filter=sf, include_out_of_stock=False)
+            amap = compute_catalog_analytics(catalog)
             if category:
-                items = [c.to_dict() for c in catalog.get(category, [])]
+                items = [{**c.to_dict(), "analytics": get_item_analytics(c, amap)} for c in catalog.get(category, [])]
                 self._send_json({"ok": True, "category": category, "items": items})
             else:
-                out = {k: [c.to_dict() for c in v] for k, v in catalog.items()}
+                out = {k: [{**c.to_dict(), "analytics": get_item_analytics(c, amap)} for c in v] for k, v in catalog.items()}
                 self._send_json({"ok": True, "catalog": out})
+            return
+
+        if path == "/api/heatmap":
+            city = qs.get("city", ["kamensk"])[0]
+            sf = qs.get("store_filter", ["all"])[0]
+            cpu_brand = qs.get("cpu_brand", ["all"])[0]
+            gpu_brand = qs.get("gpu_brand", ["all"])[0]
+            try:
+                max_pair_price = max(0, int(qs.get("max_pair_price", ["0"])[0]))
+            except ValueError:
+                max_pair_price = 0
+            include_traps = qs.get("include_traps", ["0"])[0] == "1"
+            catalog = store.get_catalog_by_category(city, store_filter=sf, include_out_of_stock=False)
+            payload = build_cpu_gpu_heatmap(
+                catalog,
+                cpu_brand=cpu_brand,
+                gpu_brand=gpu_brand,
+                max_pair_price=max_pair_price,
+                include_traps=include_traps,
+            )
+            self._send_json(payload)
             return
 
         if path == "/api/sync-live-status":

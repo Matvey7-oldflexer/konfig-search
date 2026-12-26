@@ -1,0 +1,97 @@
+{
+  "description": "Fixed cross-module regression fixture for K01-K05, K08-K12, K18-K25, K30",
+  "stores": [
+    { "id": "compday", "name": "CompDay" },
+    { "id": "kns", "name": "KNS" },
+    { "id": "dns", "name": "DNS" },
+    { "id": "regard", "name": "Регард" }
+  ],
+  "components": [
+    {
+      "id": "ssd_1tb_nvme",
+      "category": "ssd",
+      "name": "NVMe SSD 1 ТБ PCIe 4.0",
+      "brand": "Kingston",
+      "specs": { "gb": 1000, "interface": "NVMe", "pcie_gen": 4 }
+    },
+    {
+      "id": "mobo_h610m_ddr4",
+      "category": "mobo",
+      "name": "ASRock H610M-HVS DDR4 (LGA1700)",
+      "brand": "ASRock",
+      "specs": { "socket": "LGA1700", "ram_type": "DDR4", "form_factor": "mATX" }
+    },
+    {
+      "id": "ram_ddr5_32_6000",
+      "category": "ram",
+      "name": "DDR5 32 ГБ (2x16 ГБ) 6000 МГц",
+      "brand": "ADATA",
+      "specs": { "gb": 32, "sticks": 2, "ram_type": "DDR5", "mhz": 6000 }
+    },
+    {
+      "id": "cpu_r5_7500f",
+      "category": "cpu",
+      "name": "AMD Ryzen 5 7500F",
+      "brand": "AMD",
+      "specs": { "socket": "AM5", "ram_type": "DDR5", "tdp": 65, "pl2_tdp": 88 }
+    }
+  ],
+  "sample_listings": [
+    {
+      "id": "bad_sata_480_for_1tb_nvme",
+      "expected_canonical": false,
+      "target_model_id": "ssd_1tb_nvme",
+      "store_id": "dns",
+      "price": 5990,
+      "raw_title": "480 ГБ 2.5\" SATA накопитель Crucial BX500 [CT480BX500SSD1]",
+      "url": "https://www.dns-shop.ru/product/test-bx500-480/"
+    },
+    {
+      "id": "bad_ddr5_board_for_ddr4_slot",
+      "expected_canonical": false,
+      "target_model_id": "mobo_h610m_ddr4",
+      "store_id": "dns",
+      "price": 9490,
+      "raw_title": "Материнская плата ASUS PRIME H610M-E DDR5 [LGA1700, Micro-ATX]",
+      "url": "https://www.dns-shop.ru/product/test-h610m-e-ddr5/"
+    },
+    {
+      "id": "good_1tb_nvme_gen4",
+      "expected_canonical": true,
+      "target_model_id": "ssd_1tb_nvme",
+      "store_id": "dns",
+      "price": 12490,
+      "raw_title": "1000 ГБ M.2 NVMe накопитель Kingston NV3 PCIe 4.0 [SNV3S/1000G]",
+      "url": "https://www.dns-shop.ru/product/test-nv3-1000/"
+    },
+    {
+      "id": "bad_single_stick_ram_32",
+      "expected_canonical": false,
+      "target_model_id": "ram_ddr5_32_6000",
+      "store_id": "dns",
+      "price": 11990,
+      "raw_title": "Оперативная память 32 ГБ (1x32GB) DDR5 6000 МГц",
+      "url": "https://www.dns-shop.ru/product/test-ram-1x32/"
+    },
+    {
+      "id": "good_dual_stick_ram_32_ru_units",
+      "expected_canonical": true,
+      "target_model_id": "ram_ddr5_32_6000",
+      "store_id": "dns",
+      "price": 34990,
+      "raw_title": "Оперативная память ADATA XPG Lancer Blade 16 ГБ x 2 шт DDR5 6000 МГц",
+      "url": "https://www.dns-shop.ru/product/test-ram-2x16/"
+    }
+  ],
+  "audit_url_samples": [
+    {
+      "url": "https://market.yandex.ru/product--monitor-27-144-hz/123?utm_source=tg&yclid=999&text=Монитор%2027%20144%20Гц%20за%2024990%20₽",
+      "expected_extracted_price": 24990,
+      "must_strip_params": ["utm_source", "yclid"]
+    },
+    {
+      "url": "https://www.dns-shop.ru/product/123/?text=SSD%201000%20ГБ%20NVMe%20500%20ГБ%20144%20Гц",
+      "expected_extracted_price": 0
+    }
+  ]
+}

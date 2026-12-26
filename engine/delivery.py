@@ -36,6 +36,38 @@ POPULAR_CITY_IDS: tuple[str, ...] = (
     "sochi",
 )
 
+STORE_PICKUP_CITIES: dict[str, set[str]] = {
+    "compday": {"moscow"},
+    "regard": {"moscow"},
+    "28bit": {"moscow"},
+    "oldi": {"moscow"},
+    "kns": {
+        "moscow",
+        "spb",
+        "ekb",
+        "novosibirsk",
+        "kazan",
+        "nizhniy-novgorod",
+        "chelyabinsk",
+        "samara",
+        "rostov-na-donu",
+        "ufa",
+        "krasnodar",
+        "perm",
+        "voronezh",
+        "krasnoyarsk",
+        "tyumen",
+    },
+    "xcom": {"moscow", "spb"},
+    "dns": set(POPULAR_CITY_IDS),
+}
+
+
+def has_local_free_pickup(store_id: str, city_id: str) -> bool:
+    """Returns True if the given store supports free local pickup in city_id."""
+    cities = STORE_PICKUP_CITIES.get((store_id or "").lower().strip())
+    return bool(cities and (city_id or "").lower().strip() in cities)
+
 AIR_FREIGHT_REGIONS: tuple[str, ...] = (
     "Камчатский край",
     "Сахалинская область",
@@ -334,12 +366,14 @@ def calculate_build_delivery(
 
     shipments: list[dict[str, Any]] = []
     total_cost = 0
+    city_id = str(city.get("id") or "")
     for grp in by_store.values():
         w = round(grp["weight_kg"], 1)
-        cost = compute_shipment_cost(w, tariff, has_case=grp["has_case"])
+        store_free = bool(tariff["pickup_free"]) or has_local_free_pickup(grp["store_id"], city_id)
+        cost = 0 if store_free else compute_shipment_cost(w, tariff, has_case=grp["has_case"])
         courier_cost = (
             _round_rub_10(tariff.get("courier_base", 450) + w * tariff.get("courier_per_kg", 20))
-            if tariff["pickup_free"]
+            if store_free
             else cost
         )
         total_cost += cost
@@ -351,15 +385,20 @@ def calculate_build_delivery(
                 "weight_kg": w,
                 "cost": cost,
                 "courier_cost": courier_cost,
-                "days_label": tariff["days_label"],
-                "method": tariff["method"],
-                "pickup_free": tariff["pickup_free"],
+                "days_label": "Сегодня / 1 дн." if (store_free and not tariff["pickup_free"]) else tariff["days_label"],
+                "method": (
+                    f"Самовывоз {grp['store_name']} (0 ₽)"
+                    if (store_free and not tariff["pickup_free"])
+                    else tariff["method"]
+                ),
+                "pickup_free": store_free,
             }
         )
 
     shipments.sort(key=lambda x: (-x["items_count"], x["store_name"]))
     single_store_ref = compute_shipment_cost(round(total_weight, 1), tariff, has_case=any_case)
     extra_split_cost = max(0, total_cost - single_store_ref)
+    all_free = all(s["pickup_free"] for s in shipments) if shipments else bool(tariff["pickup_free"])
 
     return {
         "city": {
@@ -373,7 +412,7 @@ def calculate_build_delivery(
         "total_weight_kg": round(total_weight, 1),
         "days_label": tariff["days_label"],
         "method": tariff["method"],
-        "pickup_free": tariff["pickup_free"],
+        "pickup_free": all_free,
         "store_shipments_count": len(shipments),
         "single_store_reference_cost": single_store_ref,
         "extra_multi_store_shipping": extra_split_cost,
@@ -433,7 +472,7 @@ class RussiaCityDirectory:
             "lat": c.get("lat", MOSCOW_LAT),
             "lon": c.get("lon", MOSCOW_LON),
             "distance_km": ref["distance_km"],
-            "delivery": f"{ref['method']} · {ref['days_label']}",
+            "delivery": f"{ref['method']}, {ref['days_label']}",
             "delivery_estimate": ref,
         }
 

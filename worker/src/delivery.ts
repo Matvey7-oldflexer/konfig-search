@@ -22,6 +22,7 @@ export const STORE_PICKUP_CITIES: Record<string, Set<string>> = {
     'samara', 'rostov-na-donu', 'krasnodar', 'chelyabinsk', 'voronezh',
   ]),
   xcom: new Set(['moscow', 'spb']),
+  dns: new Set(POPULAR_CITY_IDS),
 };
 
 const STORE_NAMES_RU: Record<string, string> = {
@@ -31,6 +32,7 @@ const STORE_NAMES_RU: Record<string, string> = {
   oldi: 'ОЛДИ',
   kns: 'KNS',
   xcom: 'XCOM-SHOP',
+  dns: 'DNS',
 };
 
 const CF_CITY_MAP: Record<string, string> = {
@@ -110,10 +112,6 @@ export function estimatePartWeightKg(category: string, specs?: Record<string, un
     const ff = Array.isArray(s.supported_form_factors) ? s.supported_form_factors : [];
     return ff.includes('ATX') ? 10.5 : 8.2;
   }
-  if (category === 'tv') {
-    const diag = Number(s.diagonal_in || 50);
-    return diag >= 65 ? 24 : diag >= 50 ? 15 : 9;
-  }
   if (category === 'monitor') {
     const diag = Number(s.diagonal_in || 27);
     return diag >= 32 ? 9.5 : diag >= 27 ? 6.8 : 4.8;
@@ -128,11 +126,6 @@ export function estimatePartWeightKg(category: string, specs?: Record<string, un
     return Number(s.tdp_rating || 150) >= 240 ? 1.2 : 0.9;
   }
   if (category === 'laptop') return 3.2;
-  if (category === 'tablet') return 0.9;
-  if (category === 'smartphone') return 0.4;
-  if (category === 'keyboard') return 1.1;
-  if (category === 'mouse' || category === 'webcam') return 0.35;
-  if (category === 'headset' || category === 'microphone') return 0.65;
   if (category === 'hdd') return 0.75;
   if (category === 'cpu') return 0.25;
   if (category === 'ram') return 0.2;
@@ -262,8 +255,8 @@ export function estimateSingleItemDelivery(
   const courier = computeCourierCost(w, tariff);
   const pickupFree = tariff.pickup_free || freeLocal;
   const label = pickupFree
-    ? `Самовывоз 0 ₽ · курьер ~${courier.toLocaleString('ru-RU')} ₽`
-    : `ПВЗ ~${cost.toLocaleString('ru-RU')} ₽ · курьер ~${courier.toLocaleString('ru-RU')} ₽ (${tariff.days_label})`;
+    ? `Самовывоз 0 ₽, курьер ~${courier.toLocaleString('ru-RU')} ₽`
+    : `ПВЗ ~${cost.toLocaleString('ru-RU')} ₽, курьер ~${courier.toLocaleString('ru-RU')} ₽ (${tariff.days_label})`;
   return { cost, courier_cost: courier, days_label: pickupFree ? '1–2 дн.' : tariff.days_label, pickup_free: pickupFree, label };
 }
 
@@ -354,14 +347,17 @@ export interface CartPlanOption {
   grand_total: number;
   savings_vs_split: number;
   recommended: boolean;
+  incomplete?: boolean;
   offer_map: Record<string, string>;
 }
 
 export function optimizeCartPlans(
   items: Array<{ key: string; part: ComponentItem }>,
-  city: CityRaw
+  city: CityRaw,
+  opts?: { complete?: boolean }
 ): CartPlanOption[] {
   if (!items.length) return [];
+  const isComplete = opts?.complete !== false;
 
   const evalOfferMap = (
     id: string,
@@ -458,7 +454,16 @@ export function optimizeCartPlans(
     uniquePlans.push(p);
   }
   uniquePlans.sort((a, b) => a.grand_total - b.grand_total || a.store_count - b.store_count);
-  if (uniquePlans.length > 0) uniquePlans[0].recommended = true;
+  if (uniquePlans.length > 0) {
+    if (isComplete) {
+      uniquePlans[0].recommended = true;
+    } else {
+      for (const p of uniquePlans) {
+        p.recommended = false;
+        p.incomplete = true;
+      }
+    }
+  }
   return uniquePlans.slice(0, 4);
 }
 
@@ -493,7 +498,7 @@ function toPublic(c: IndexedCity): CityPublic {
     lat: c.lat ?? MOSCOW_LAT,
     lon: c.lon ?? MOSCOW_LON,
     distance_km: ref.distance_km,
-    delivery: `${ref.method} · ${ref.days_label}`,
+    delivery: `${ref.method}, ${ref.days_label}`,
     delivery_estimate: ref,
   };
 }

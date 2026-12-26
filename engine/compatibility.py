@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
+from .methodology import evaluate_cpu_gpu_balance, get_item_analytics
 from .models import BalanceDiagnostics, CompatibilityIssue, Component, UserRequest
 from .scoring import (
+    compute_effective_balance_gap,
     compute_peak_power_w,
-    compute_total_scores,
     estimate_real_world_performance,
-    get_profile_cfg,
     required_psu_wattage,
     score_cpu,
     score_gpu,
@@ -79,10 +79,10 @@ def is_cpu_gpu_pair_balanced(
     cpu: Component,
     gpu: Component | None,
     req: UserRequest,
+    analytics_map: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[bool, list[str]]:
-    """Layer 4 Fast Filter: checks pairwise CPU <-> GPU harmony BEFORE building support parts."""
+    """Layer 4 Fast Filter: checks pairwise CPU <-> GPU harmony (±25% PassMark corridor)."""
     reasons: list[str] = []
-    cfg = get_profile_cfg(req)
 
     if gpu is None:
         if req.profile != "office":
@@ -91,13 +91,11 @@ def is_cpu_gpu_pair_balanced(
             return False, ["Процессор без встроенной графики не может работать без видеокарты"]
         return True, []
 
-    # 1. User's explicit VRAM floor (e.g. for Local AI)
     vram = int(gpu.specs.get("vram_gb", 8))
-    if req.min_vram_gb > 0 and vram < req.min_vram_gb:
-        reasons.append(f"VRAM {vram} ГБ меньше запрошенного минимума {req.min_vram_gb} ГБ")
 
-    # 2. Local AI hard minimums: no weak 2-4 core CPUs, no PCIe 3.0, CUDA check
     if req.profile == "local_ai":
+        if req.min_vram_gb > 0 and vram < req.min_vram_gb:
+            reasons.append(f"VRAM {vram} ГБ меньше запрошенного минимума {req.min_vram_gb} ГБ")
         if int(cpu.specs.get("cores", 2)) < 6:
             reasons.append("Для локальных нейросетей нужен минимум 6-ядерный CPU")
         if int(cpu.specs.get("pcie_gen", 3)) < 4:
@@ -106,15 +104,15 @@ def is_cpu_gpu_pair_balanced(
             reasons.append("Выбран приоритет NVIDIA CUDA для нейросетей")
         if vram < 8:
             reasons.append("Видеокарта с <8 ГБ VRAM непригодна для локальных нейросетей")
+        elif req.budget >= 200_000 and req.min_vram_gb == 0 and vram < 16:
+            reasons.append("В бюджете от 200 000 ₽ для локальных нейросетей требуется минимум 16 ГБ VRAM")
 
-    # 3. Workstation & All-round hard minimums
     if req.profile in ("workstation", "all_round"):
         if int(cpu.specs.get("cores", 2)) < 6:
             reasons.append("Для универсальной и рабочей сборки требуется минимум 6-ядерный процессор")
         if vram < 8:
             reasons.append("Видеокарта с <8 ГБ VRAM недостаточна для универсальных и рабочих задач")
 
-    # 4. Gaming & Office hard minimums: never use obsolete 4GB GPUs or 2-core Celeron
     if req.profile == "gaming":
         if int(cpu.specs.get("cores", 2)) < 4:
             reasons.append("2-ядерный процессор не подходит для современных игр")
@@ -126,7 +124,6 @@ def is_cpu_gpu_pair_balanced(
         if vram < 8:
             reasons.append("Устаревшая дискретная карта на 4 ГБ хуже современной встроенной графики для офисного ПК")
 
-    # 5. PCIe x8 Gen4/5 GPU + PCIe 3.0 CPU check (Layer 3)
     if (
         int(gpu.specs.get("pcie_lanes", 16)) == 8
         and int(gpu.specs.get("pcie_gen", 4)) >= 4
@@ -136,42 +133,26 @@ def is_cpu_gpu_pair_balanced(
             f"Видеокарта {gpu.name} использует 8 линий PCIe — на процессоре с PCIe 3.0 ({cpu.name}) будет потеря FPS"
         )
 
-    # 6. Score ratio & tier gap check (THE ANTI-TRAP CORE!)
-    s_gpu = score_gpu(gpu, req, cpu)
-    s_cpu = score_cpu(cpu, req)
-    ratio = s_cpu / max(5.0, s_gpu)
+    s_cpu = score_cpu(cpu, req, analytics_map)
+    raw_cpu = float(get_item_analytics(cpu, analytics_map)["raw_score"])
+    raw_gpu = float(get_item_analytics(gpu, analytics_map)["raw_score"])
+    bal = evaluate_cpu_gpu_balance(raw_cpu, raw_gpu)
+    eff_gap, _ = compute_effective_balance_gap(raw_cpu, raw_gpu, bal, req, gpu)
 
-    if ratio < cfg["min_ratio"]:
+    if s_cpu < 12.0:
+        reasons.append(f"Критически слабый CPU ({s_cpu:.0f}/100 по PassMark) — вызовет тяжёлый ботлнек")
+    elif eff_gap > 28.0:
         reasons.append(
-            f"Жёсткий ботлнек CPU: индекс CPU ({s_cpu:.0f}) слишком слаб для GPU ({s_gpu:.0f}), соотношение {ratio:.2f} < {cfg['min_ratio']:.2f}"
-        )
-    if ratio > cfg["max_ratio"] and req.profile != "office":
-        reasons.append(
-            f"Обратный перекос: CPU ({s_cpu:.0f}) чрезмерно избыточен для GPU ({s_gpu:.0f})"
-        )
-
-    if cpu.tier < gpu.tier - cfg["max_tier_gap"]:
-        reasons.append(
-            f"Несоответствие классов: CPU класса {cpu.tier} не раскрывает GPU класса {gpu.tier}"
-        )
-
-    # 7. Budget share bounds relative to target budget (blocks GPU 70k + CPU 5k in 100k budget!)
-    gpu_budget_share = gpu.price / max(30_000, req.budget)
-    cpu_budget_share = cpu.price / max(30_000, req.budget)
-    if gpu_budget_share > cfg["max_gpu_share"]:
-        reasons.append(
-            f"Перекос бюджета: видеокарта съедает {gpu_budget_share*100:.0f}% бюджета (лимит {cfg['max_gpu_share']*100:.0f}%)"
-        )
-    if cpu_budget_share < cfg["min_cpu_share"] and cpu.tier < 4:
-        reasons.append(
-            f"Слишком дешёвый процессор ({cpu_budget_share*100:.1f}% бюджета, минимум {cfg['min_cpu_share']*100:.0f}%)"
+            f"Выход за баланс: GPU {int(round(raw_gpu)):,} G3D при цели ≥ {int(bal['target_gpu']):,} (CPU Mark {int(round(raw_cpu)):,} × 1,25), отклонение {eff_gap}%".replace(",", " ")
         )
 
     return len(reasons) == 0, reasons
 
 
 def audit_build(
-    parts: dict[str, Component | None], req: UserRequest
+    parts: dict[str, Component | None],
+    req: UserRequest,
+    analytics_map: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[list[CompatibilityIssue], list[CompatibilityIssue]]:
     """Performs full 7-layer audit on ANY complete build (used by solver & 1-click user swaps).
 
@@ -480,7 +461,7 @@ def audit_build(
         )
 
     # --- LAYER 4 & 5: PAIRWISE CPU <-> GPU BALANCE & BUDGET PROPORTIONS ---
-    ok_pair, pair_reasons = is_cpu_gpu_pair_balanced(cpu, gpu, req)
+    ok_pair, pair_reasons = is_cpu_gpu_pair_balanced(cpu, gpu, req, analytics_map)
     if not ok_pair:
         for reason in pair_reasons:
             errors.append(
@@ -493,7 +474,7 @@ def audit_build(
                 )
             )
 
-    if total_price > req.budget:
+    if not req.budget_unlimited and total_price > req.budget:
         warnings.append(
             CompatibilityIssue(
                 severity="warning",
@@ -511,6 +492,7 @@ def build_diagnostics_and_explanations(
     parts: dict[str, Component | None],
     scores: dict[str, Any],
     req: UserRequest,
+    analytics_map: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[BalanceDiagnostics, list[str], dict[str, str]]:
     """Constructs rich, human-readable Russian diagnostics and per-part rationale."""
     cpu = parts["cpu"]
@@ -523,25 +505,20 @@ def build_diagnostics_and_explanations(
     case = parts["case"]
     assert cpu and mobo and ram and ssd and psu and cooler and case
 
-    errors, warnings = audit_build(parts, req)
+    errors, warnings = audit_build(parts, req, analytics_map)
     total_price = sum(p.price for p in parts.values() if p is not None)
 
-    cfg = get_profile_cfg(req)
     ratio = scores["ratio"]
-    ideal = cfg["ideal_ratio"]
-
-    if gpu is None:
-        cpu_gpu_status = "Встроенная графика (iGPU)"
-    elif abs(ratio - ideal) <= 0.16:
-        cpu_gpu_status = "Идеальный баланс CPU ↔ GPU"
-    elif ratio < ideal - 0.24:
-        cpu_gpu_status = "Ботлнек процессора"
-    elif ratio < ideal - 0.16:
-        cpu_gpu_status = "Лёгкий упор в GPU (норма)"
-    elif ratio > ideal + 0.30:
-        cpu_gpu_status = "Запас по процессору"
-    else:
-        cpu_gpu_status = "Отличный баланс с запасом CPU"
+    ideal = 0.80
+    a_cpu = get_item_analytics(cpu, analytics_map)
+    a_gpu = get_item_analytics(gpu, analytics_map) if gpu is not None else None
+    bal = evaluate_cpu_gpu_balance(float(a_cpu["raw_score"]), float(a_gpu["raw_score"])) if a_gpu is not None else None
+    _, ceiling_sat = compute_effective_balance_gap(float(a_cpu["raw_score"]), float(a_gpu["raw_score"]), bal, req, gpu) if a_gpu is not None and bal is not None else (0.0, False)
+    cpu_gpu_status = (
+        "Встроенная графика (iGPU)"
+        if gpu is None
+        else ("Флагманская связка без ботлнека" if ceiling_sat else bal["status"])
+    )
 
     peak_w = compute_peak_power_w(cpu, gpu)
     psu_w = int(psu.specs.get("wattage", 600))
@@ -561,7 +538,7 @@ def build_diagnostics_and_explanations(
     cooler_status = f"Кулер {cooler_tdp} Вт на CPU {cpu_pl2} Вт (запас {round(cooler_tdp / max(1, cpu_pl2), 1)}×, {cooler.specs.get('noise_dba')} дБА)"
 
     eff_pcie = min(int(cpu.specs.get("pcie_gen", 4)), int(mobo.specs.get("pcie_gen", 4)))
-    pcie_status = f"PCIe {eff_pcie}.0 · без потерь пропускной способности" if eff_pcie >= 4 else "PCIe 3.0 (ограничение для современных x8 GPU)"
+    pcie_status = f"PCIe {eff_pcie}.0, без потерь пропускной способности" if eff_pcie >= 4 else "PCIe 3.0 (ограничение для современных x8 GPU)"
 
     ram_status = f"{ram.specs.get('gb')} ГБ ({ram.specs.get('sticks')} планки, {ram.specs.get('ram_type')}-{ram.specs.get('mhz')} CL{ram.specs.get('cl')})"
     airflow_status = (
@@ -580,19 +557,11 @@ def build_diagnostics_and_explanations(
         else f"Запас под будущую GPU до {max_gpu} мм"
     )
 
-    # Holistic Balance Index 0..100 (asymmetric: CPU bottleneck hurts much more than harmless surplus in AI/Office)
-    if gpu is None:
-        ratio_penalty = 0.0
-    elif ratio < ideal:
-        ratio_penalty = min(48.0, (ideal - ratio) * 65.0)
-    else:
-        surplus = max(0.0, ratio - ideal - (0.20 if req.profile == "local_ai" else 0.08))
-        surplus_k = 18.0 if req.profile == "local_ai" else 42.0
-        ratio_penalty = min(35.0, surplus * surplus_k)
+    ratio_penalty = 0.0 if gpu is None else min(45.0, float(scores["corridor_gap"]) * 1.1)
 
     balance_index = 100.0 - ratio_penalty - len(errors) * 22.0 - len(warnings) * 6.0
     if scores["q_rel"] < 70:
-        balance_index -= (70.0 - scores["q_rel"]) * 0.4
+        balance_index -= (70.0 - scores["q_rel"]) * 0.35
     balance_index = round(max(10.0, min(100.0, balance_index)), 1)
 
     perf_est = estimate_real_world_performance(parts, req, scores["p_core"])
@@ -615,21 +584,27 @@ def build_diagnostics_and_explanations(
         airflow_status=airflow_status,
         clearance_status=clearance_status,
         performance_estimate=perf_est,
+        target_gpu_score=float(scores["target_gpu"]),
+        target_cpu_score=float(scores["target_cpu"]),
+        heatmap_z=float(scores["heart_z"]),
+        corridor_gap=float(scores["corridor_gap"]),
         warnings=warnings,
         errors=errors,
     )
 
+    gpu_label = f"{gpu.name} ({a_gpu['score']}/100, PassMark {int(a_gpu['raw_score']):,})".replace(",", " ") if gpu and a_gpu else "встроенная графика"
+    cpu_label = f"{cpu.name} ({a_cpu['score']}/100, PassMark {int(a_cpu['raw_score']):,})".replace(",", " ")
     explanations = [
-        f"Связка {cpu.name} + {gpu.name if gpu else 'встроенная графика'} прошла проверку баланса (индекс гармонии {balance_index}/100, {cpu_gpu_status.lower()}).",
+        f"Связка {cpu_label} + {gpu_label} — {cpu_gpu_status.lower()} (Z={scores['heart_z']}).",
         f"Питание и термопакет согласованы: пиковая нагрузка ~{peak_w} Вт на БП {psu_w} Вт ({psu_load_pct}%, {psu.specs.get('tier_label')}), кулер с запасом {round(cooler_tdp / max(1, cpu_pl2), 1)}×.",
         perf_est,
     ]
 
     part_reasons = {
-        "cpu": f"{cpu.specs.get('cores')} ядер/{cpu.specs.get('threads')} потоков, PCIe {cpu.specs.get('pcie_gen')}.0 — сбалансирован под {'выбранную GPU' if gpu else 'задачи'} без ботлнека.",
+        "cpu": f"PassMark {int(a_cpu['raw_score']):,} (балл {a_cpu['score']}/100, выгода {a_cpu['benefit']}/100) — целевой G3D Mark видеокарты ≥ {int(scores['target_gpu']):,}.".replace(",", " "),
         "gpu": (
-            f"{gpu.specs.get('vram_gb')} ГБ VRAM, шина {gpu.specs.get('mem_bw_gbs')} ГБ/с — оптимум под {('4K' if req.resolution == '4k' else req.resolution) if req.profile == 'gaming' else 'локальные нейросети' if req.profile == 'local_ai' else 'рабочие задачи'}."
-            if gpu
+            f"PassMark {int(a_gpu['raw_score']):,} (балл {a_gpu['score']}/100, выгода {a_gpu['benefit']}/100) — оптимальный CPU Mark ≤ {int(scores['target_cpu']):,}.".replace(",", " ")
+            if gpu and a_gpu
             else "Используется встроенная графика CPU — не переплачиваем за лишнюю дискретную карту."
         ),
         "mobo": f"Сокет {mobo.specs.get('socket')}, {mobo.specs.get('ram_type')}, VRM ур. {mobo.specs.get('vrm_tier')} ({'с Wi-Fi' if mobo.specs.get('has_wifi') else 'без Wi-Fi'}) — стабильно держит {cpu.name}.",
@@ -637,7 +612,7 @@ def build_diagnostics_and_explanations(
         "ssd": f"NVMe PCIe {ssd.specs.get('pcie_gen')}.0 на {ssd.specs.get('gb')} ГБ ({ssd.specs.get('read_mbs')} МБ/с, ресурс {ssd.specs.get('tbw')} TBW).",
         "psu": f"{psu_w} Вт ({psu.specs.get('tier_label')}), нагрузка {psu_load_pct}% — тихая работа и защита от скачков питания.",
         "cooler": f"Рассеивает до {cooler_tdp} Вт при {cooler.specs.get('noise_dba')} дБА — комфортный запас для {cpu.name}.",
-        "case": f"Вмещает GPU до {max_gpu} мм и кулер до {case.specs.get('max_cooler_height_mm')} мм · {airflow_status}.",
+        "case": f"Вмещает GPU до {max_gpu} мм и кулер до {case.specs.get('max_cooler_height_mm')} мм, {airflow_status}.",
     }
 
     return diagnostics, explanations, part_reasons
@@ -648,11 +623,12 @@ def check_swap_candidate(
     category: str,
     candidate: Component | None,
     req: UserRequest,
+    analytics_map: dict[str, dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Pre-checks compatibility of replacing `category` with `candidate` inside the current build."""
     trial = dict(base_parts)
     trial[category] = candidate
-    errors, warnings = audit_build(trial, req)
+    errors, warnings = audit_build(trial, req, analytics_map)
 
     # Filter issues specifically involving the swapped category (or global missing-part errors)
     rel_errors = [e for e in errors if not e.categories or category in e.categories]

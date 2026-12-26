@@ -3,53 +3,78 @@
 
   const COMPARE_KEY = 'konfig_compare_ids_v1';
   const CONTACT_KEY = 'konfig_sniper_contact_v1';
+  const HAS_ALERTS_KEY = 'konfig_has_alerts_v1';
 
   const CAT_LABELS = {
     all: 'Все товары',
-    smartphone: 'Смартфоны',
-    tv: 'Телевизоры',
-    tablet: 'Планшеты',
     laptop: 'Ноутбуки',
     monitor: 'Мониторы',
     gpu: 'Видеокарты',
     cpu: 'Процессоры',
-    mobo: 'Мат. платы',
-    ram: 'ОЗУ',
-    ssd: 'SSD',
-    hdd: 'Жёсткие диски',
+    mobo: 'Материнские платы',
+    ram: 'Оперативная память',
+    ssd: 'Накопители SSD',
+    hdd: 'Жёсткие диски HDD',
     psu: 'Блоки питания',
-    cooler: 'Охлаждение',
+    cooler: 'Охлаждение CPU',
     case: 'Корпуса',
-    keyboard: 'Клавиатуры',
-    mouse: 'Мыши',
-    headset: 'Наушники',
-    webcam: 'Веб-камеры',
-    microphone: 'Микрофоны',
+  };
+
+  const GS_CAT_ABBR = {
+    gpu: 'GPU',
+    cpu: 'CPU',
+    ram: 'RAM',
+    ssd: 'SSD',
+    hdd: 'HDD',
+    mobo: 'MB',
+    motherboard: 'MB',
+    psu: 'PSU',
+    case: 'CASE',
+    cooler: 'COOL',
+    monitor: 'MON',
+    laptop: 'NB',
   };
 
   const CAT_GROUPS = [
     { id: 'all', label: 'Все разделы', cats: null },
     { id: 'pc_parts', label: 'Комплектующие ПК', cats: ['gpu', 'cpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case'] },
-    { id: 'computers', label: 'Ноутбуки и мониторы', cats: ['laptop', 'monitor'] },
-    { id: 'mobile_tv', label: 'Смартфоны, ТВ и планшеты', cats: ['smartphone', 'tv', 'tablet'] },
-    { id: 'peripherals', label: 'Периферия и звук', cats: ['headset', 'keyboard', 'mouse', 'webcam', 'microphone'] },
+    { id: 'monitors_laptops', label: 'Мониторы и ноутбуки', cats: ['monitor', 'laptop'] },
   ];
 
   const CAT_ORDER = [
-    'all', 'gpu', 'cpu', 'monitor', 'laptop', 'smartphone', 'tv', 'tablet',
-    'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case',
-    'headset', 'keyboard', 'mouse', 'webcam', 'microphone',
+    'all', 'gpu', 'cpu', 'mobo', 'ram', 'ssd', 'psu', 'cooler', 'case', 'hdd', 'monitor', 'laptop',
   ];
-  const PC_CATS = new Set(['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'psu', 'cooler', 'case']);
+  const HOME_CAT_ORDER = ['gpu', 'cpu', 'mobo', 'ram', 'ssd', 'psu', 'cooler', 'case', 'hdd', 'monitor', 'laptop'];
+  const PC_CATS = new Set(['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'psu', 'cooler', 'case', 'monitor']);
+  const CONFIGURATOR_CATS = new Set(['cpu', 'gpu', 'mobo', 'ram', 'ssd', 'hdd', 'psu', 'cooler', 'case', 'monitor']);
 
   const $ = (id) => document.getElementById(id);
   const B = () => window.KonfigBridge || {};
+  const IC = () => window.KonfigIcons || {};
   const esc = (s) => (B().esc ? B().esc(s) : String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'));
+  const safeUrl = (u) => {
+    if (B().safeUrl) return B().safeUrl(u);
+    const s = String(u ?? '').trim();
+    if (!s) return '#';
+    try {
+      const p = new URL(s, window.location.origin);
+      if (p.protocol === 'http:' || p.protocol === 'https:') return p.href;
+    } catch {
+      // reject invalid url
+    }
+    return '#';
+  };
+  const safeImgUrl = (u) => {
+    if (B().safeImgUrl) return B().safeImgUrl(u);
+    const v = safeUrl(u);
+    return v === '#' ? '' : v;
+  };
+  const getOwnerKey = () => (typeof B().getOwnerKey === 'function' ? B().getOwnerKey() : '');
   const fmtPrice = (v) => `${Math.round(Number(v || 0)).toLocaleString('ru-RU')} ₽`;
   const toast = (m) => (B().showToast ? B().showToast(m) : null);
 
   const hub = {
-    view: 'builder',
+    view: 'home',
     // Catalog Super-Filter state
     group: 'all',
     cat: 'all',
@@ -92,10 +117,12 @@
     onlyDiff: false,
     // Alerts state
     alerts: [],
-    // Timers
+    // Timers & abort controllers
     globalSearchTimer: null,
     catSearchTimer: null,
     sniperSearchTimer: null,
+    globalSearchAbort: null,
+    catalogAbort: null,
   };
 
   // ---------- Persistence ----------
@@ -116,7 +143,10 @@
       // ignore
     }
     const badge = $('nav-compare-count');
-    if (badge) badge.textContent = String(hub.compareIds.length);
+    if (badge) {
+      badge.textContent = String(hub.compareIds.length);
+      badge.classList.toggle('is-hidden', hub.compareIds.length === 0);
+    }
     renderCompareTray();
   };
 
@@ -145,7 +175,7 @@
       const active = set.has(btn.dataset.toggleCompare);
       btn.classList.toggle('is-pinned', active);
       if (btn.dataset.compareLabel !== 'icon') {
-        btn.textContent = active ? 'В сравнении ✓' : 'Сравнить';
+        btn.innerHTML = active ? `${IC().check || ''}<span>В сравнении</span>` : 'Сравнить';
       }
     });
   };
@@ -155,70 +185,34 @@
   const formatItemSpecs = (it) => {
     const s = it.specs || {};
     const cat = it.category;
+    const clean = (v) => (v && v !== 'Intel / AMD' && v !== 'Встроенная графика' ? v : null);
     if (cat === 'monitor') {
       return [
         s.diagonal_in ? `${s.diagonal_in}"` : null,
         s.panel_type,
-        s.res_tier || s.resolution,
+        s.resolution || s.res_tier,
         s.refresh_hz ? `${s.refresh_hz} Гц` : null,
         s.response_ms ? `${s.response_ms} мс` : null,
         s.has_usbc ? 'USB-C' : null,
         s.has_dp ? 'DP' : null,
-        s.has_sync ? 'FreeSync/G-Sync' : null,
       ].filter(Boolean);
     }
     if (cat === 'laptop') {
       return [
-        s.diagonal_in ? `${s.diagonal_in}" ${s.panel_type || ''}`.trim() : null,
-        s.cpu_model,
+        clean(s.cpu_model),
         s.ram_gb ? `${s.ram_gb} ГБ ${s.ram_type || ''}`.trim() : null,
         s.ssd_gb ? (s.ssd_gb >= 1000 ? `${s.ssd_gb / 1000} ТБ SSD` : `${s.ssd_gb} ГБ SSD`) : null,
-        s.has_dgpu ? s.gpu_model : null,
+        s.diagonal_in ? `${s.diagonal_in}" ${s.res_tier || ''}`.trim() : null,
+        clean(s.gpu_model),
       ].filter(Boolean);
     }
-    if (cat === 'keyboard') {
-      return [s.switch_type, s.connection, s.backlight ? 'Подсветка' : null, s.numpad ? 'NumPad' : null].filter(Boolean);
-    }
-    if (cat === 'mouse') {
-      return [s.connection, s.dpi ? `${s.dpi} DPI` : null, s.sensor, s.is_gaming ? 'Игровая' : null].filter(Boolean);
-    }
-    if (cat === 'headset') {
-      return [s.form_factor, s.connection, s.has_mic ? 'С микрофоном' : null, s.has_anc ? 'ANC' : null, s.impedance_ohm ? `${s.impedance_ohm} Ом` : null].filter(Boolean);
-    }
-    if (cat === 'gpu') return [s.vram_gb ? `${s.vram_gb} ГБ VRAM` : null, s.mem_bw_gbs ? `${s.mem_bw_gbs} ГБ/с` : null, s.tdp ? `${s.tdp} Вт` : null].filter(Boolean);
-    if (cat === 'cpu') return [s.socket, s.cores ? `${s.cores} ядер / ${s.threads || s.cores} пот.` : null, s.pcie_gen ? `PCIe ${s.pcie_gen}.0` : null].filter(Boolean);
-    if (cat === 'mobo') return [s.socket, s.ram_type, s.form_factor, s.has_wifi ? 'Wi-Fi' : null].filter(Boolean);
-    if (cat === 'ram') return [s.gb ? `${s.gb} ГБ` : null, s.ram_type && s.mhz ? `${s.ram_type}-${s.mhz}` : null, s.cl ? `CL${s.cl}` : null].filter(Boolean);
-    if (cat === 'ssd') return [s.gb >= 1000 ? `${s.gb / 1000} ТБ` : s.gb ? `${s.gb} ГБ` : null, s.pcie_gen ? `PCIe ${s.pcie_gen}.0` : null, s.read_mbs ? `${s.read_mbs} МБ/с` : null].filter(Boolean);
-    if (cat === 'psu') return [s.wattage ? `${s.wattage} Вт` : null, s.efficiency, s.tier_label, s.has_12vhpwr ? 'ATX 3.1' : null].filter(Boolean);
-    if (cat === 'cooler') return [s.radiator_mm > 0 ? `СЖО ${s.radiator_mm} мм` : 'Воздух', s.tdp_rating ? `${s.tdp_rating} Вт` : null, s.noise_dba ? `${s.noise_dba} дБА` : null].filter(Boolean);
-    if (cat === 'smartphone') {
-      return [
-        s.os,
-        s.ram_gb && s.storage_gb ? `${s.ram_gb}/${s.storage_gb} ГБ` : s.storage_gb ? `${s.storage_gb} ГБ` : null,
-        s.diagonal_in ? `${s.diagonal_in}"` : null,
-        s.panel_type,
-        s.refresh_hz ? `${s.refresh_hz} Гц` : null,
-        s.has_5g ? '5G' : null,
-      ].filter(Boolean);
-    }
-    if (cat === 'tv') {
-      return [
-        s.diagonal_in ? `${s.diagonal_in}"` : null,
-        s.res_tier,
-        s.panel_type,
-        s.refresh_hz ? `${s.refresh_hz} Гц` : null,
-        s.smart_tv ? 'Smart TV' : null,
-      ].filter(Boolean);
-    }
-    if (cat === 'tablet') {
-      return [
-        s.diagonal_in ? `${s.diagonal_in}"` : null,
-        s.os,
-        s.ram_gb && s.storage_gb ? `${s.ram_gb}/${s.storage_gb} ГБ` : s.storage_gb ? `${s.storage_gb} ГБ` : null,
-        s.has_5g ? 'LTE/5G' : null,
-      ].filter(Boolean);
-    }
+    if (cat === 'gpu') return [s.vram_gb ? `${s.vram_gb} ГБ ${s.vram_type || 'VRAM'}`.trim() : null, s.bus_width_bit ? `${s.bus_width_bit} бит` : null, s.mem_bw_gbs ? `${s.mem_bw_gbs} ГБ/с` : null, s.tdp ? `${s.tdp} Вт` : null].filter(Boolean);
+    if (cat === 'cpu') return [s.socket, s.cores ? `${s.cores} ядер${s.threads ? ` / ${s.threads} пот.` : ''}` : null, s.base_clock_ghz ? `${s.base_clock_ghz} ГГц` : null, s.tdp ? `${s.tdp} Вт` : null].filter(Boolean);
+    if (cat === 'mobo') return [s.socket, s.chipset, s.ram_type, s.form_factor, s.has_wifi ? 'Wi-Fi' : null].filter(Boolean);
+    if (cat === 'ram') return [s.gb ? `${s.gb} ГБ` : null, s.ram_type && s.mhz ? `${s.ram_type}-${s.mhz}` : s.ram_type, s.cl ? `CL${s.cl}` : null].filter(Boolean);
+    if (cat === 'ssd') return [s.gb >= 1000 ? `${s.gb / 1000} ТБ` : s.gb ? `${s.gb} ГБ` : null, s.interface || (s.pcie_gen ? `PCIe ${s.pcie_gen}.0` : null), s.read_mbs ? `${s.read_mbs} МБ/с` : null].filter(Boolean);
+    if (cat === 'psu') return [s.wattage ? `${s.wattage} Вт` : null, s.efficiency, s.atx_standard, s.has_12vhpwr ? '12VHPWR' : null].filter(Boolean);
+    if (cat === 'cooler') return [s.radiator_mm > 0 ? `СЖО ${s.radiator_mm} мм` : 'Воздух', s.tdp_rating ? `${s.tdp_rating} Вт` : null, s.height_mm ? `${s.height_mm} мм` : null, s.noise_dba ? `${s.noise_dba} дБА` : null].filter(Boolean);
     if (cat === 'hdd') {
       return [
         s.gb >= 1000 ? `${Math.round((s.gb / 1000) * 10) / 10} ТБ` : s.gb ? `${s.gb} ГБ` : null,
@@ -226,49 +220,150 @@
         s.form_factor,
       ].filter(Boolean);
     }
-    if (cat === 'webcam') return [s.res_tier, s.refresh_hz ? `${s.refresh_hz} FPS` : null, s.has_mic ? 'Микрофон' : null].filter(Boolean);
-    if (cat === 'microphone') return [s.connection, s.pattern, s.is_gaming ? 'Стрим/студия' : null].filter(Boolean);
-    if (cat === 'case') return [s.fans_included ? `${s.fans_included} вент.` : null, s.max_gpu_length_mm ? `GPU до ${s.max_gpu_length_mm} мм` : null].filter(Boolean);
+    if (cat === 'case') return [s.case_type, s.fans_included !== undefined ? `${s.fans_included} вент.` : null, s.max_gpu_length_mm ? `GPU до ${s.max_gpu_length_mm} мм` : null].filter(Boolean);
     return [];
+  };
+
+  // ---------- Home Welcome Stats Hydration ----------
+
+  const renderHomeStats = (meta) => {
+    const kpiEl = $('home-kpi-grid');
+    const gridEl = $('home-stats-grid');
+    if (!meta) return;
+
+    if (kpiEl) {
+      const total = Number(meta.total_in_stock || 0);
+      const storesCnt = Array.isArray(meta.stores) ? meta.stores.length : 0;
+      const syncTs = Number(meta.last_sync?.finished_at || 0);
+      const syncDate = syncTs
+        ? new Date(syncTs * 1000).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' })
+        : 'актуально';
+      kpiEl.innerHTML = [
+        `<div class="home-kpi-card"><span class="home-kpi-label">Позиций в наличии</span><strong class="home-kpi-val tabular-nums" data-count-target="${total}">${total.toLocaleString('ru-RU')}</strong></div>`,
+        `<div class="home-kpi-card"><span class="home-kpi-label">Магазинов в поиске</span><strong class="home-kpi-val tabular-nums">${storesCnt}</strong></div>`,
+        `<div class="home-kpi-card"><span class="home-kpi-label">Категорий железа</span><strong class="home-kpi-val tabular-nums">${HOME_CAT_ORDER.length}</strong></div>`,
+        `<div class="home-kpi-card"><span class="home-kpi-label">Свежесть базы</span><strong class="home-kpi-val tabular-nums">${esc(syncDate)}</strong></div>`,
+      ].join('');
+      const totalEl = kpiEl.querySelector('[data-count-target]');
+      if (totalEl && window.KonfigMotion?.tweenCount) {
+        window.KonfigMotion.tweenCount(totalEl, total, '');
+      }
+    }
+
+    if (gridEl) {
+      const stats = meta.category_stats || {};
+      const counts = meta.counts || {};
+      gridEl.innerHTML = HOME_CAT_ORDER.map((cat) => {
+        const st = stats[cat];
+        const cnt = Number(st?.count ?? counts[cat] ?? 0);
+        const medText = st && st.median_price > 0 ? fmtPrice(st.median_price) : '—';
+        const minText = st && st.min_price > 0 ? fmtPrice(st.min_price) : '—';
+        return `<a class="home-stat-card reveal-item" href="/?view=catalog&amp;cat=${esc(cat)}" data-home-cat="${esc(cat)}">
+          <div class="home-stat-head">
+            <span class="home-stat-title">${esc(CAT_LABELS[cat] || cat)}</span>
+            <span class="home-stat-count tabular-nums">${cnt.toLocaleString('ru-RU')} поз.</span>
+          </div>
+          <div class="home-stat-metrics">
+            <div class="home-stat-metric">
+              <span class="home-stat-label">Медиана цены</span>
+              <strong class="home-stat-val tabular-nums">${esc(medText)}</strong>
+            </div>
+            <div class="home-stat-metric">
+              <span class="home-stat-label">Минимум</span>
+              <span class="home-stat-sub tabular-nums">${esc(minText)}</span>
+            </div>
+          </div>
+        </a>`;
+      }).join('');
+      window.KonfigMotion?.initScrollReveals?.(gridEl);
+    }
   };
 
   // ---------- View Navigation ----------
 
   const switchView = (nextView, opts = {}) => {
-    const valid = ['builder', 'catalog', 'deals', 'audit', 'compare', 'sniper', 'garage'];
-    const target = valid.includes(nextView) ? nextView : 'builder';
+    const normalized = nextView === 'collection' ? 'garage' : nextView;
+    const valid = ['home', 'builder', 'configurator', 'heatmap', 'catalog', 'deals', 'audit', 'compare', 'sniper', 'garage', 'admin'];
+    const target = valid.includes(normalized) ? normalized : 'home';
     hub.view = target;
 
     document.querySelectorAll('.platform-tab').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.view === target);
     });
+    window.KonfigMotion?.syncNavRail?.();
     for (const v of valid) {
       const el = $(`view-${v}`);
-      if (el) el.classList.toggle('is-hidden', v !== target);
+      if (!el) continue;
+      const isShow = v === target;
+      el.classList.toggle('is-hidden', !isShow);
+      if (isShow) {
+        el.classList.remove('is-view-entering');
+        void el.offsetWidth;
+        el.classList.add('is-view-entering');
+        setTimeout(() => el.classList.remove('is-view-entering'), 220);
+      }
     }
 
     if (!opts.skipUrl) {
+      window.KonfigMotion?.pulseBus?.();
       try {
         const u = new URL(window.location.href);
-        if (target === 'builder') u.searchParams.delete('view');
-        else u.searchParams.set('view', target);
+        if (target === 'home') {
+          u.searchParams.delete('view');
+          u.searchParams.delete('cat');
+        } else {
+          u.searchParams.set('view', target === 'garage' ? 'collection' : target);
+          if (target === 'catalog' && hub.cat && hub.cat !== 'all') u.searchParams.set('cat', hub.cat);
+          else if (target !== 'catalog') u.searchParams.delete('cat');
+        }
         window.history.replaceState(null, '', u.toString());
       } catch {
         // ignore
       }
     }
 
-    if (target === 'catalog') fetchCatalog(false);
-    else if (target === 'deals') fetchDeals();
-    else if (target === 'compare') fetchAndRenderCompare();
-    else if (target === 'sniper') fetchAlerts();
-    else if (target === 'garage') window.KonfigV4?.onEnterGarage?.();
+    requestAnimationFrame(() => window.KonfigMotion?.syncGliders?.());
+
+    document.body.classList.toggle('is-heatmap-view', target === 'heatmap');
+    if (target !== 'heatmap') window.KonfigHeatmap?.exitFullscreen?.();
+
+    if (target === 'home') {
+      window.KonfigMotion?.initScrollReveals?.($('view-home'));
+    } else if (target === 'builder') {
+      B().ensureBuilderLoaded?.();
+    } else if (target === 'configurator') {
+      window.KonfigConfigurator?.onEnter?.();
+    } else if (target === 'heatmap') {
+      window.KonfigHeatmap?.load?.();
+    } else if (target === 'catalog') {
+      fetchCatalog(false);
+    } else if (target === 'deals') {
+      fetchDeals();
+    } else if (target === 'compare') {
+      fetchAndRenderCompare();
+    } else if (target === 'sniper') {
+      fetchAlerts();
+    } else if (target === 'garage') {
+      window.KonfigV4?.onEnterGarage?.();
+    } else if (target === 'admin') {
+      window.KonfigAdmin?.onEnterAdmin?.();
+    }
+    window.KonfigAdmin?.onLeaveAdmin?.(target);
+  };
+
+  const openCatalogCategory = (cat) => {
+    const cleanCat = cat && CAT_LABELS[cat] ? cat : 'all';
+    const grp = CAT_GROUPS.find((g) => Array.isArray(g.cats) && g.cats.includes(cleanCat));
+    hub.group = grp ? grp.id : 'all';
+    hub.cat = cleanCat;
+    switchView('catalog');
   };
 
   // ---------- 1. Global Instant Search Bar (< 20ms) ----------
 
   const closeSearchDropdown = () => {
     $('global-search-dropdown')?.classList.add('is-hidden');
+    document.querySelector('.stage-topbar')?.classList.remove('is-search-active');
   };
 
   const runGlobalSearch = async (query) => {
@@ -280,8 +375,11 @@
       return;
     }
     const city = B().getCity ? B().getCity() : 'kamensk';
+    if (hub.globalSearchAbort) hub.globalSearchAbort.abort();
+    const ctrl = new AbortController();
+    hub.globalSearchAbort = ctrl;
     try {
-      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&city=${encodeURIComponent(city)}&limit=8`);
+      const res = await fetch(`/api/search?q=${encodeURIComponent(q)}&city=${encodeURIComponent(city)}&limit=8`, { signal: ctrl.signal });
       const data = await res.json();
       if (!data.ok) return;
       const items = data.items || [];
@@ -292,26 +390,28 @@
       } else {
         const parsedHint =
           data.parsed_query?.max_price
-            ? `<div class="gs-hint">Умный фильтр: до ${fmtPrice(data.parsed_query.max_price)} · найдено ${data.total} за ${data.elapsed_ms} мс</div>`
+            ? `<div class="gs-hint">Умный фильтр: до ${fmtPrice(data.parsed_query.max_price)}, найдено ${data.total} за ${data.elapsed_ms} мс</div>`
             : `<div class="gs-hint">Найдено ${data.total} моделей за ${data.elapsed_ms} мс</div>`;
 
         dd.innerHTML =
           parsedHint +
           items
             .map((it) => {
-              const specs = formatItemSpecs(it).slice(0, 3).join(' · ');
-              const imgHtml = it.image_url
-                ? `<img class="gs-thumb" src="${esc(it.image_url)}" alt="" width="36" height="36" referrerpolicy="no-referrer">`
-                : `<span class="gs-thumb gs-thumb-empty">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`;
+              const specs = formatItemSpecs(it).slice(0, 3).join(', ');
+              const thumbSrc = safeImgUrl(it.image_url);
+              const abbr = GS_CAT_ABBR[it.category] || String(it.category || 'HW').slice(0, 4).toUpperCase();
+              const imgHtml = thumbSrc
+                ? `<img class="gs-thumb part-thumb-img" src="${esc(thumbSrc)}" alt="" width="36" height="36" referrerpolicy="no-referrer"><span class="gs-thumb gs-thumb-empty is-hidden">${esc(abbr)}</span>`
+                : `<span class="gs-thumb gs-thumb-empty">${esc(abbr)}</span>`;
               return `<div class="gs-row" data-gs-item-id="${esc(it.id)}">
                 ${imgHtml}
                 <div class="gs-info">
                   <div class="gs-name">${esc(it.name)}</div>
-                  <div class="gs-sub">${esc(CAT_LABELS[it.category] || it.category)} · ${esc(specs)}</div>
+                  <div class="gs-sub">${esc(CAT_LABELS[it.category] || it.category)}${specs ? `: ${esc(specs)}` : ''}</div>
                 </div>
                 <div class="gs-right">
                   <div class="gs-price">${fmtPrice(it.price)}</div>
-                  <div class="gs-store">${esc(it.store)}${it.offers.length > 1 ? ` · ${it.offers.length} маг.` : ''}</div>
+                  <div class="gs-store">${esc(it.store)}${it.offers.length > 1 ? `, ${it.offers.length} маг.` : ''}</div>
                 </div>
               </div>`;
             })
@@ -319,6 +419,7 @@
           `<button type="button" class="gs-footer-btn" id="gs-open-all-btn">Показать все результаты (${data.total}) с фильтрами →</button>`;
       }
       dd.classList.remove('is-hidden');
+      if (B().attachThumbFallback) B().attachThumbFallback(dd);
     } catch {
       // ignore transient errors
     }
@@ -462,89 +563,6 @@
           </div>
         </div>
       `;
-    } else if (c === 'smartphone') {
-      el.innerHTML = `
-        <div class="facet-group">
-          <span class="sub-label">Система (ОС)</span>
-          <div class="seg-control">
-            ${[['all', 'Любая'], ['iOS', 'iOS'], ['Android', 'Android']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.osPref === v ? 'is-active' : ''}" data-f-os="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">ОЗУ от</span>
-          <div class="seg-control">
-            ${[[0, 'Все'], [6, '6+ ГБ'], [8, '8+ ГБ'], [12, '12+ ГБ']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.minRam === v ? 'is-active' : ''}" data-f-ram="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Встроенная память от</span>
-          <div class="seg-control">
-            ${[[0, 'Все'], [128, '128+'], [256, '256+'], [512, '512+']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.minSsd === v ? 'is-active' : ''}" data-f-ssd="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Экран</span>
-          <div class="seg-control">
-            ${['all', 'OLED', 'IPS'].map((v) => `<button type="button" class="seg-btn ${hub.panel === v ? 'is-active' : ''}" data-f-panel="${v}">${v === 'all' ? 'Любой' : v}</button>`).join('')}
-          </div>
-        </div>
-        <label class="toggle-row"><input type="checkbox" id="f-5g" ${hub.has5g ? 'checked' : ''}><span class="toggle-track"></span><span class="toggle-text">Поддержка 5G</span></label>
-      `;
-    } else if (c === 'tv') {
-      el.innerHTML = `
-        <div class="facet-group">
-          <span class="sub-label">Диагональ</span>
-          <div class="seg-control">
-            ${[['all', 'Все'], ['tv43', '≤45"'], ['tv55', '46–58"'], ['tv65', '65"+']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.diag === v ? 'is-active' : ''}" data-f-diag="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Разрешение</span>
-          <select class="field-select" id="f-res-select">
-            <option value="all" ${hub.resTier === 'all' ? 'selected' : ''}>Любое</option>
-            <option value="4K" ${hub.resTier === '4K' ? 'selected' : ''}>4K UHD</option>
-            <option value="Full HD" ${hub.resTier === 'Full HD' ? 'selected' : ''}>Full HD</option>
-          </select>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Матрица</span>
-          <div class="seg-control">
-            ${['all', 'QLED', 'OLED', 'LED'].map((v) => `<button type="button" class="seg-btn ${hub.panel === v ? 'is-active' : ''}" data-f-panel="${v}">${v === 'all' ? 'Любая' : v}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Частота от (Гц)</span>
-          <div class="seg-control">
-            ${[[0, 'Все'], [120, '120+ Гц']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.minHz === v ? 'is-active' : ''}" data-f-hz="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <label class="toggle-row"><input type="checkbox" id="f-smarttv" ${hub.smartTv ? 'checked' : ''}><span class="toggle-track"></span><span class="toggle-text">Smart TV</span></label>
-      `;
-    } else if (c === 'tablet') {
-      el.innerHTML = `
-        <div class="facet-group">
-          <span class="sub-label">Система (ОС)</span>
-          <div class="seg-control">
-            ${[['all', 'Любая'], ['iPadOS', 'iPadOS'], ['Android', 'Android']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.osPref === v ? 'is-active' : ''}" data-f-os="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        <div class="facet-group">
-          <span class="sub-label">Память от</span>
-          <div class="seg-control">
-            ${[[0, 'Все'], [64, '64+'], [128, '128+'], [256, '256+']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.minSsd === v ? 'is-active' : ''}" data-f-ssd="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-      `;
-    } else if (c === 'keyboard' || c === 'mouse' || c === 'headset' || c === 'microphone') {
-      el.innerHTML = `
-        <div class="facet-group">
-          <span class="sub-label">Подключение</span>
-          <div class="seg-control">
-            ${[['any', 'Любое'], ['yes', 'Беспроводные'], ['no', 'Проводные']].map(([v, l]) => `<button type="button" class="seg-btn ${hub.wireless === v ? 'is-active' : ''}" data-f-wireless="${v}">${l}</button>`).join('')}
-          </div>
-        </div>
-        ${c === 'headset' ? `<label class="toggle-row"><input type="checkbox" id="f-anc" ${hub.hasAnc ? 'checked' : ''}><span class="toggle-track"></span><span class="toggle-text">Активное шумоподавление (ANC)</span></label>` : ''}
-      `;
     } else if (c === 'ssd' || c === 'hdd') {
       el.innerHTML = `
         <div class="facet-group">
@@ -555,7 +573,7 @@
         </div>
       `;
     } else {
-      el.innerHTML = '<p class="field-hint">Выберите конкретную категорию сверху (Смартфоны, Телевизоры, Мониторы, Ноутбуки, Видеокарты, Наушники…), чтобы открыть инженерные фильтры.</p>';
+      el.innerHTML = '<p class="field-hint">Выберите конкретную категорию сверху (Видеокарты, Процессоры, Мат. платы, Мониторы, Ноутбуки…), чтобы открыть инженерные фильтры.</p>';
     }
   };
 
@@ -571,78 +589,105 @@
     ].join('');
   };
 
-  const renderCatalogCard = (it) => {
-    const specs = formatItemSpecs(it);
+  const countActiveCatalogFacets = () => {
+    let n = 0;
+    if (hub.brand !== 'all') n++;
+    if (hub.minPrice) n++;
+    if (hub.maxPrice) n++;
+    if (hub.panel !== 'all') n++;
+    if (hub.resTier !== 'all') n++;
+    if (hub.minHz > 0) n++;
+    if (hub.diag !== 'all') n++;
+    if (hub.hasUsbc) n++;
+    if (hub.hasDp) n++;
+    if (hub.hasDgpu) n++;
+    if (hub.has5g) n++;
+    if (hub.smartTv) n++;
+    if (hub.hasAnc) n++;
+    if (hub.osPref !== 'all') n++;
+    if (hub.minRam > 0) n++;
+    if (hub.minSsd > 0) n++;
+    if (hub.minVram > 0) n++;
+    if (hub.socket !== 'all') n++;
+    if (hub.ramType !== 'all') n++;
+    if (hub.wireless !== 'any') n++;
+    const badge = $('cat-facets-badge');
+    if (badge) {
+      badge.textContent = String(n);
+      badge.classList.toggle('is-hidden', n === 0);
+    }
+    return n;
+  };
+
+  const renderCatalogCard = (it, dealOverride = null) => {
+    const specs = formatItemSpecs(it).slice(0, 2);
     const inCompare = hub.compareIds.includes(it.id);
     const isFav = window.KonfigV4?.isFavorite ? window.KonfigV4.isFavorite(it.id) : false;
     const ps = it.price_stats || {};
-    const eff = it.efficiency || {};
-    const deliv = it.delivery_est;
-    const extLinks = (B().extLinks ? B().extLinks(it.name) : [])
-      .map((l) => `<a class="ext-link" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
-      .join(' · ');
+    const eff = dealOverride?.efficiency || it.efficiency || {};
 
     let badgeHtml = '';
-    if (ps.history_drop_pct >= 2) {
-      badgeHtml = `<span class="deal-pill is-drop">−${Math.round(ps.history_drop_pct)}% к истории</span>`;
+    if (dealOverride && typeof dealOverride === 'object' && dealOverride.deal_badge) {
+      const cls = dealOverride.deal_type === 'history_drop' ? 'is-drop' : dealOverride.deal_type === 'store_spread' ? 'is-spread' : 'is-low';
+      badgeHtml = `<span class="deal-pill ${cls}">${esc(dealOverride.deal_badge)}</span>`;
+    } else if (ps.history_drop_pct >= 2) {
+      badgeHtml = `<span class="deal-pill is-drop">−${Math.round(ps.history_drop_pct)}%</span>`;
     } else if (ps.store_spread_pct >= 5) {
-      badgeHtml = `<span class="deal-pill is-spread">−${Math.round(ps.store_spread_pct)}% дешевле конкурентов</span>`;
-    } else if (ps.is_period_low && ps.points_count >= 1) {
-      badgeHtml = `<span class="deal-pill is-low">Лучшая цена в базе</span>`;
+      badgeHtml = `<span class="deal-pill is-spread">−${Math.round(ps.store_spread_pct)}%</span>`;
     }
 
-    const thumb = it.image_url
-      ? `<img class="part-thumb-img cat-card-img" src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy" referrerpolicy="no-referrer"><span class="part-thumb-fallback is-hidden">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`
+    const thumbSrc = safeImgUrl(it.image_url);
+    const thumb = thumbSrc
+      ? `<img class="part-thumb-img" src="${esc(thumbSrc)}" alt="${esc(it.name)}" loading="lazy" referrerpolicy="no-referrer"><span class="part-thumb-fallback is-hidden">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`
       : `<span class="part-thumb-fallback">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`;
 
     const isPc = PC_CATS.has(it.category);
-    const delivLine = deliv
-      ? deliv.pickup_free
-        ? `Самовывоз 0 ₽ · курьер ~${fmtPrice(deliv.courier_cost || 490)}`
-        : `Доставка ~${fmtPrice(deliv.cost)} · ${esc(deliv.days_label)}`
-      : esc(it.store);
+    const isCfg = CONFIGURATOR_CATS.has(it.category);
+    const storesSuffix = (it.offers || []).length > 1 ? `, ${it.offers.length} маг.` : '';
+    const oldPriceHtml =
+      dealOverride && dealOverride.savings_rub > 0
+        ? `<span class="deal-old-price">${fmtPrice(dealOverride.compare_price)}</span>`
+        : '';
 
-    return `<article class="cat-card">
-      <div class="cat-card-top">
-        <div class="cat-card-thumb" data-open-history="${esc(it.id)}" style="cursor:pointer">${thumb}</div>
-        <div class="cat-card-head">
-          <div class="cat-card-tags">
-            <span class="part-cat-tag">${esc(CAT_LABELS[it.category] || it.category)}</span>
-            <span class="cat-brand-tag">${esc(it.brand)}</span>
-            ${badgeHtml}
-            <button type="button" class="fav-heart-btn ${isFav ? 'is-fav' : ''}" data-toggle-fav="${esc(it.id)}" title="${isFav ? 'Убрать из избранного' : 'В избранное'}" aria-label="В избранное">${isFav ? '♥' : '♡'}</button>
-          </div>
-          <button type="button" class="cat-card-title cat-card-title-btn" data-open-history="${esc(it.id)}">${esc(it.name)}</button>
-          ${eff.metric_label ? `<div class="cat-eff-pill">${esc(eff.metric_label)}</div>` : ''}
+    const hasScore = Number.isFinite(Number(eff.score));
+    const hasBenefit = Number.isFinite(Number(eff.benefit));
+    const metricsHtml =
+      hasScore || hasBenefit
+        ? `<div class="part-analytics-row">
+             ${hasScore ? `<span class="part-metric-pill">Балл <strong>${Math.round(Number(eff.score))}</strong>/100</span>` : ''}
+             ${hasBenefit ? `<span class="part-metric-pill is-benefit">Выгода <strong>${Math.round(Number(eff.benefit))}</strong>/100</span>` : ''}
+           </div>`
+        : eff.metric_label
+          ? `<div class="showroom-eff">${esc(eff.metric_label)}</div>`
+          : '';
+
+    return `<article class="showroom-card" data-open-history="${esc(it.id)}" tabindex="0">
+      <div class="showroom-plinth">
+        ${badgeHtml ? `<div class="plinth-badge-tl">${badgeHtml}</div>` : ''}
+        <button type="button" class="fav-heart-btn ${isFav ? 'is-fav' : ''}" data-toggle-fav="${esc(it.id)}" title="${isFav ? 'Убрать из избранного' : 'В избранное'}" aria-label="В избранное">${isFav ? (IC().heartFill || '') : (IC().heart || '')}</button>
+        ${thumb}
+      </div>
+
+      <div class="showroom-kicker">
+        <span>${esc(CAT_LABELS[it.category] || it.category)}</span>
+        <span>${esc(it.brand)}</span>
+      </div>
+
+      <h3 class="showroom-title">${esc(it.name)}</h3>
+      ${metricsHtml}
+      ${specs.length ? `<div class="part-specs-summary">${esc(specs.join(', '))}</div>` : ''}
+
+      <div class="showroom-foot">
+        <div class="showroom-price-block">
+          <div><span class="showroom-price">${fmtPrice(it.price)}</span>${oldPriceHtml}</div>
+          <div class="showroom-deliv">${esc(it.store)}${storesSuffix}</div>
+        </div>
+        <div class="showroom-actions">
+          <button type="button" class="row-tool-btn icon-action-btn ${inCompare ? 'is-pinned' : ''}" data-toggle-compare="${esc(it.id)}" data-compare-label="icon" title="${inCompare ? 'Убрать из сравнения' : 'Сравнить'}" aria-label="Сравнить">${IC().compare || '⇄'}</button>
+          ${isCfg ? `<button type="button" class="row-tool-btn" data-add-to-configurator="${esc(it.id)}" data-cfg-slot-cat="${esc(it.category)}" title="Добавить в Конфигуратор ПК">В конфиг</button>` : ''}
+          ${isPc ? `<button type="button" class="row-tool-btn" data-pin-to-builder="${esc(it.id)}" data-pin-cat="${esc(it.category)}" data-pin-price="${Number(it.price || 0)}" title="Закрепить в Подборе ПК">В ПК</button>` : `<a class="buy-link-btn btn-sm" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">Купить ↗</a>`}
         </div>
       </div>
-
-      <div class="part-specs-line">
-        ${specs.map((sp) => `<span class="spec-pill">${esc(sp)}</span>`).join('')}
-      </div>
-
-      <div class="cat-card-offers">
-        ${(it.offers || [])
-          .slice(0, 3)
-          .map((o) => `<a class="offer-btn ${o.store_id === it.store_id ? 'is-selected' : ''}" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer"><span>${esc(o.store_name)}</span><span class="offer-btn-price">${fmtPrice(o.price)}</span></a>`)
-          .join('')}
-      </div>
-
-      <div class="cat-card-foot">
-        <div>
-          <div class="cat-card-price">${fmtPrice(it.price)}</div>
-          <div class="cat-card-deliv">${delivLine}</div>
-        </div>
-        <div class="cat-card-btns">
-          <a class="buy-link-btn btn-sm" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
-          <button type="button" class="row-tool-btn" data-open-map-item="${esc(it.id)}" title="Показать магазины и цены на карте">На карте</button>
-          <button type="button" class="row-tool-btn ${inCompare ? 'is-pinned' : ''}" data-toggle-compare="${esc(it.id)}">${inCompare ? 'В сравнении ✓' : 'Сравнить'}</button>
-          <button type="button" class="row-tool-btn" data-open-history="${esc(it.id)}">График</button>
-          ${isPc ? `<button type="button" class="row-tool-btn" data-pin-to-builder="${esc(it.id)}" data-pin-cat="${esc(it.category)}" title="Закрепить в Конфигураторе ПК">В ПК</button>` : ''}
-        </div>
-      </div>
-
-      <div class="cat-card-ext"><span>Сверить:</span> ${extLinks}</div>
     </article>`;
   };
 
@@ -673,17 +718,22 @@
     if (hub.osPref !== 'all') q.set('os', hub.osPref);
     if (hub.minRam > 0) q.set('min_ram', String(hub.minRam));
     if (hub.minSsd > 0) q.set('min_ssd', String(hub.minSsd));
-    if (hub.minVram > 0) q.set('min_vram', String(hub.minVram));
+    if (hub.cat === 'gpu' && hub.minVram > 0) q.set('min_vram', String(hub.minVram));
     if (hub.socket !== 'all') q.set('socket', hub.socket);
     if (hub.ramType !== 'all') q.set('ram_type', hub.ramType);
     if (hub.wireless !== 'any') q.set('wireless', hub.wireless);
 
     const grid = $('catalog-grid');
-    if (!append && grid) grid.innerHTML = '<p class="field-hint">Фильтруем реальные предложения в Cloudflare D1...</p>';
+    if (!append && grid) grid.innerHTML = window.KonfigMotion?.skeletonCards?.(6) || '<p class="field-hint">Загрузка каталога…</p>';
+
+    if (hub.catalogAbort) hub.catalogAbort.abort();
+    const ctrl = new AbortController();
+    hub.catalogAbort = ctrl;
 
     try {
-      const res = await fetch(`/api/catalog?${q.toString()}`);
+      const res = await fetch(`/api/catalog?${q.toString()}`, { signal: ctrl.signal });
       const data = await res.json();
+      B().updateDegradedBanner?.(res, data);
       if (!data.ok) return;
 
       hub.total = data.total || 0;
@@ -695,6 +745,7 @@
       renderCategoryChips(data.facets?.categories || {});
       renderDynamicFacets();
       renderBrandChips(data.facets?.brands || []);
+      countActiveCatalogFacets();
 
       const hintEl = $('cat-parsed-hint');
       if (hintEl) {
@@ -709,18 +760,20 @@
         }
       }
 
-      $('cat-result-meta').textContent = `Найдено ${hub.total} моделей в наличии · показано ${hub.items.length} · ${data.elapsed_ms || 0} мс`;
+      $('cat-result-meta').textContent = `Найдено ${hub.total} моделей в наличии, показано ${hub.items.length} (${data.elapsed_ms || 0} мс)`;
 
       if (grid) {
         grid.innerHTML = hub.items.length
-          ? hub.items.map(renderCatalogCard).join('')
-          : '<div class="empty-state"><h2 class="empty-title">По этим фильтрам ничего не найдено</h2><p class="empty-desc">Сбросьте часть фильтров или расширьте диапазон цены.</p></div>';
+          ? hub.items.map((it) => renderCatalogCard(it)).join('')
+          : '<div class="empty-state" style="grid-column:1/-1"><h2 class="empty-title">По этим фильтрам ничего не найдено</h2><p class="empty-desc">Сбросьте часть фильтров или расширьте диапазон цены.</p></div>';
         if (B().attachThumbFallback) B().attachThumbFallback(grid);
+        if (!append && hub.items.length) window.KonfigMotion?.triggerEnter?.(grid);
       }
 
       const pager = $('catalog-pager');
       if (pager) pager.classList.toggle('is-hidden', hub.items.length >= hub.total);
-    } catch {
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
       if (grid) grid.innerHTML = '<p class="field-hint">Ошибка загрузки каталога.</p>';
     }
   };
@@ -743,13 +796,14 @@
 
   const fetchDeals = async () => {
     const grid = $('deals-grid');
-    if (grid) grid.innerHTML = '<p class="field-hint">Анализируем историю цен и разброс по магазинам...</p>';
+    if (grid) grid.innerHTML = window.KonfigMotion?.skeletonCards?.(6) || '<p class="field-hint">Анализируем историю цен…</p>';
     const city = B().getCity ? B().getCity() : 'kamensk';
     try {
       const res = await fetch(
         `/api/deals?category=${encodeURIComponent(hub.dealCat)}&deal_type=${encodeURIComponent(hub.dealType)}&min_discount=${hub.dealMinDisc}&city=${encodeURIComponent(city)}&limit=42`
       );
       const data = await res.json();
+      B().updateDegradedBanner?.(res, data);
       if (!data.ok) return;
       const sum = data.summary || {};
       const badge = $('nav-deals-count');
@@ -766,52 +820,46 @@
       const deals = data.deals || [];
       for (const d of deals) hub.compareItemsCache.set(d.item.id, d.item);
 
+      const spotEl = $('deals-spotlight');
       if (!deals.length) {
-        grid.innerHTML = '<p class="field-hint">В этом фильтре пока нет зафиксированных падений цены. Переключитесь на «Все выгодные» или выберите другую категорию.</p>';
+        if (spotEl) spotEl.innerHTML = '';
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><h2 class="empty-title">Нет зафиксированных падений цены</h2><p class="empty-desc">Переключитесь на «Все выгодные» или выберите другую категорию.</p></div>';
         return;
       }
 
-      grid.innerHTML = deals
-        .map((d) => {
-          const it = d.item;
-          const inCompare = hub.compareIds.includes(it.id);
-          const isFav = window.KonfigV4?.isFavorite ? window.KonfigV4.isFavorite(it.id) : false;
-          const cls = d.deal_type === 'history_drop' ? 'is-drop' : d.deal_type === 'store_spread' ? 'is-spread' : 'is-low';
-          const thumb = it.image_url
-            ? `<img class="part-thumb-img cat-card-img" src="${esc(it.image_url)}" alt="${esc(it.name)}" loading="lazy" referrerpolicy="no-referrer"><span class="part-thumb-fallback is-hidden">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`
-            : `<span class="part-thumb-fallback">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`;
-          return `<article class="cat-card deal-card">
-            <div class="cat-card-top">
-              <div class="cat-card-thumb" data-open-history="${esc(it.id)}" style="cursor:pointer">${thumb}</div>
-              <div class="cat-card-head">
-                <div class="cat-card-tags">
-                  <span class="deal-pill ${cls}">${esc(d.deal_badge)}</span>
-                  <span class="part-cat-tag">${esc(CAT_LABELS[it.category] || it.category)}</span>
-                  <button type="button" class="fav-heart-btn ${isFav ? 'is-fav' : ''}" data-toggle-fav="${esc(it.id)}" title="В избранное">${isFav ? '♥' : '♡'}</button>
-                </div>
-                <button type="button" class="cat-card-title cat-card-title-btn" data-open-history="${esc(it.id)}">${esc(it.name)}</button>
-                <div class="cat-eff-pill">${esc(d.efficiency?.metric_label || '')}</div>
-              </div>
+      const [topDeal, ...restDeals] = deals;
+      if (spotEl && topDeal) {
+        const it = topDeal.item;
+        const cls = topDeal.deal_type === 'history_drop' ? 'is-drop' : topDeal.deal_type === 'store_spread' ? 'is-spread' : 'is-low';
+        const thumbSrc = safeImgUrl(it.image_url);
+        const thumb = thumbSrc
+          ? `<img class="part-thumb-img" src="${esc(thumbSrc)}" alt="${esc(it.name)}" referrerpolicy="no-referrer">`
+          : `<span class="part-thumb-fallback">${esc((CAT_LABELS[it.category] || it.category).slice(0, 3))}</span>`;
+        spotEl.innerHTML = `<article class="deals-spotlight-card" data-open-history="${esc(it.id)}">
+          <div class="spotlight-media">${thumb}</div>
+          <div class="spotlight-body">
+            <div class="showroom-kicker">
+              <span class="deal-pill ${cls}">Сделка дня: ${esc(topDeal.deal_badge)}</span>
+              <span>${esc(CAT_LABELS[it.category] || it.category)}, ${esc(it.brand)}</span>
             </div>
-            <div class="cat-card-foot">
-              <div>
-                <div class="deal-price-row">
-                  <span class="cat-card-price">${fmtPrice(it.price)}</span>
-                  ${d.savings_rub > 0 ? `<span class="deal-old-price">${fmtPrice(d.compare_price)}</span><span class="deal-save-rub">−${fmtPrice(d.savings_rub)}</span>` : ''}
-                </div>
-                <div class="cat-card-deliv">Лучшая цена: ${esc(it.store)}${it.offers.length > 1 ? ` (из ${it.offers.length} маг.)` : ''}</div>
-              </div>
-              <div class="cat-card-btns">
-                <a class="buy-link-btn btn-sm" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
-                <button type="button" class="row-tool-btn" data-open-map-item="${esc(it.id)}">На карте</button>
-                <button type="button" class="row-tool-btn" data-open-history="${esc(it.id)}">График</button>
-                <button type="button" class="row-tool-btn ${inCompare ? 'is-pinned' : ''}" data-toggle-compare="${esc(it.id)}">${inCompare ? 'В сравнении ✓' : 'Сравнить'}</button>
-              </div>
+            <h2 class="spotlight-title">${esc(it.name)}</h2>
+            ${topDeal.efficiency?.metric_label ? `<div class="showroom-eff">${esc(topDeal.efficiency.metric_label)}</div>` : ''}
+            <div class="spotlight-price-row">
+              <span class="spotlight-price">${fmtPrice(it.price)}</span>
+              ${topDeal.savings_rub > 0 ? `<span class="deal-old-price">${fmtPrice(topDeal.compare_price)}</span><span class="deal-pill is-drop">Экономия ${fmtPrice(topDeal.savings_rub)}</span>` : ''}
             </div>
-          </article>`;
-        })
-        .join('');
+            <div class="showroom-actions" style="margin-top:4px">
+              <a class="buy-link-btn btn-sm" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">Купить в ${esc(it.store)} ↗</a>
+              <button type="button" class="row-tool-btn" data-open-map-item="${esc(it.id)}">На карте</button>
+              <button type="button" class="row-tool-btn" data-open-history="${esc(it.id)}">Аналитика</button>
+            </div>
+          </div>
+        </article>`;
+      }
+
+      grid.innerHTML = restDeals.map((d) => renderCatalogCard(d.item, d)).join('');
       if (B().attachThumbFallback) B().attachThumbFallback(grid);
+      window.KonfigMotion?.triggerEnter?.(grid);
     } catch {
       if (grid) grid.innerHTML = '<p class="field-hint">Не удалось загрузить ленту скидок.</p>';
     }
@@ -860,18 +908,19 @@
 
     const headCols = items
       .map((it) => {
-        const thumb = it.image_url
-          ? `<img class="cmp-thumb" src="${esc(it.image_url)}" alt="" width="48" height="48" referrerpolicy="no-referrer">`
+        const thumbSrc = safeImgUrl(it.image_url);
+        const thumb = thumbSrc
+          ? `<img class="cmp-thumb" src="${esc(thumbSrc)}" alt="" width="48" height="48" referrerpolicy="no-referrer">`
           : '';
         return `<th>
           <div class="cmp-head-card">
             <button type="button" class="cmp-remove-btn" data-remove-compare="${esc(it.id)}" title="Убрать">×</button>
             ${thumb}
             <div class="cmp-head-cat">${esc(CAT_LABELS[it.category] || it.category)}</div>
-            <a class="cmp-head-name" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.name)}</a>
+            <a class="cmp-head-name" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">${esc(it.name)}</a>
             <div class="cmp-head-price">${fmtPrice(it.price)}</div>
             <div class="cmp-head-btns">
-              <a class="buy-link-btn btn-sm" href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
+              <a class="buy-link-btn btn-sm" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
               <button type="button" class="row-tool-btn" data-open-map-item="${esc(it.id)}">На карте</button>
               <button type="button" class="row-tool-btn" data-open-history="${esc(it.id)}">График</button>
             </div>
@@ -886,7 +935,7 @@
         return `<tr class="${r.differs ? 'compare-diff-row' : ''}">
           <td class="cmp-param-col">${esc(r.label)}</td>
           ${r.values
-            .map((val, i) => `<td class="${bestSet.has(i) ? 'is-best-cell' : ''}">${esc(val)}${bestSet.has(i) ? ' <span class="best-dot" title="Лучший показатель">★</span>' : ''}</td>`)
+            .map((val, i) => `<td class="${bestSet.has(i) ? 'is-best-cell' : ''}">${esc(val)}${bestSet.has(i) ? ` <span class="best-dot" title="Лучший показатель">${IC().star || ''}</span>` : ''}</td>`)
             .join('')}
         </tr>`;
       })
@@ -955,32 +1004,274 @@
       .join('');
 
     const minCoords = points.map((p, i) => `${xOf(i).toFixed(1)},${yOf(p.min_price).toFixed(1)}`).join(' ');
+    const baseY = (h - padB).toFixed(1);
+    const areaPoly =
+      points.length >= 2
+        ? `<polygon class="chart-area" points="${xOf(0).toFixed(1)},${baseY} ${minCoords} ${xOf(points.length - 1).toFixed(1)},${baseY}"/>`
+        : '';
+
+    const colW = points.length > 1 ? (w - padL - padR) / (points.length - 1) : w - padL - padR;
+    const hitCols = points
+      .map((p, i) => {
+        const cx = xOf(i);
+        const hx = Math.max(padL, cx - colW * 0.5).toFixed(1);
+        const hw = Math.min(w - padR - Number(hx), colW).toFixed(1);
+        return `<rect class="chart-hit-col" x="${hx}" y="${padT}" width="${Math.max(12, Number(hw)).toFixed(1)}" height="${h - padT - padB}" data-pt-idx="${i}" data-pt-x="${cx.toFixed(1)}" data-pt-date="${esc(p.day_key)}" data-pt-price="${esc(fmtPrice(p.min_price))}" data-pt-store="${esc(p.best_store_name || '')}"/>`;
+      })
+      .join('');
+
     const dots = points
       .map((p, i) => {
         const cx = xOf(i).toFixed(1);
         const cy = yOf(p.min_price).toFixed(1);
+        const isLast = i === points.length - 1;
         return `<g>
-          <circle cx="${cx}" cy="${cy}" r="4.5" class="chart-dot"><title>${esc(p.day_key)}: ${fmtPrice(p.min_price)} (${esc(p.best_store_name)})</title></circle>
+          <circle cx="${cx}" cy="${cy}" r="${isLast ? 4.5 : 3.5}" class="chart-dot ${isLast ? 'is-active' : ''}" data-dot-idx="${i}"><title>${esc(p.day_key)}: ${fmtPrice(p.min_price)} (${esc(p.best_store_name)})</title></circle>
           <text x="${cx}" y="${h - 8}" text-anchor="middle" class="chart-axis-text">${esc(p.day_key.slice(5))}</text>
         </g>`;
       })
       .join('');
 
     const poly = points.length >= 2 ? `<polyline fill="none" class="chart-line" points="${minCoords}"/>` : '';
+    const latest = points[points.length - 1];
+    const readoutHtml = `<div class="ph-chart-readout" id="ph-chart-readout" data-def-date="${esc(latest.day_key)}" data-def-price="${esc(fmtPrice(latest.min_price))}" data-def-store="${esc(latest.best_store_name || '')}">
+      <span>Точка: <span class="ph-ro-date">${esc(latest.day_key)}</span>, <span class="ph-ro-store">${esc(latest.best_store_name || '—')}</span></span>
+      <strong class="ph-ro-price">${esc(fmtPrice(latest.min_price))}</strong>
+    </div>`;
 
-    return `<svg viewBox="0 0 ${w} ${h}" class="price-chart-svg" role="img" aria-label="График дневной истории цены">
+    return `${readoutHtml}<svg viewBox="0 0 ${w} ${h}" class="price-chart-svg" role="img" aria-label="График дневной истории цены">
       ${gridLines}
+      ${areaPoly}
       ${poly}
+      <line class="chart-crosshair" id="ph-chart-crosshair" x1="0" y1="${padT}" x2="0" y2="${h - padB}"/>
       ${dots}
+      ${hitCols}
     </svg>`;
   };
 
-  const openPriceHistoryModal = async (itemId) => {
+  const SPEC_DEFS = {
+    soc: { label: 'Процессор (SoC)' },
+    cpu_model: { label: 'Процессор' },
+    cpu_clock: { label: 'Частота CPU' },
+    architecture: { label: 'Архитектура' },
+    socket: { label: 'Сокет' },
+    chipset: { label: 'Чипсет' },
+    cores: { label: 'Ядер' },
+    threads: { label: 'Потоков' },
+    base_clock_ghz: { label: 'Базовая частота', fmt: (v) => `${v} ГГц` },
+    boost_clock_ghz: { label: 'Турбо частота', fmt: (v) => `${v} ГГц` },
+    l2_cache: { label: 'Кэш L2' },
+    l3_cache: { label: 'Кэш L3' },
+    process_nm: { label: 'Техпроцесс', fmt: (v) => `${v} нм` },
+    base_tdp: { label: 'Базовый TDP', fmt: (v) => `${v} Вт` },
+    tdp: { label: 'Энергопотребление (TDP)', fmt: (v) => `${v} Вт` },
+    pl2_tdp: { label: 'Макс. TDP (PL2)', fmt: (v) => `${v} Вт` },
+    pcie_gen: { label: 'Версия PCIe', fmt: (v) => `PCIe ${v}.0` },
+    pcie_lanes: { label: 'Линии PCIe', fmt: (v) => `×${v}` },
+    has_igpu: { label: 'Встроенная графика', fmt: (v) => (v ? 'Да' : 'Нет') },
+    igpu_score: { label: 'Уровень iGPU' },
+    mem_bw_score: { label: 'Индекс пропускной способности ОЗУ' },
+    required_vrm_tier: { label: 'Требуемый VRM платы', fmt: (v) => `${v} / 5` },
+    vendor: { label: 'Производитель GPU' },
+    gpu_model: { label: 'Графика' },
+    vram_gb: { label: 'Видеопамять (VRAM)', fmt: (v) => `${v} ГБ` },
+    vram_type: { label: 'Тип видеопамяти' },
+    bus_width_bit: { label: 'Шина памяти', fmt: (v) => `${v} бит` },
+    core_clock_mhz: { label: 'Частота ядра GPU', fmt: (v) => `${v} МГц` },
+    mem_clock_mhz: { label: 'Частота памяти GPU', fmt: (v) => `${v} МГц` },
+    mem_bw_gbs: { label: 'Пропускная способность GPU', fmt: (v) => `${v} ГБ/с` },
+    has_cuda: { label: 'Поддержка CUDA', fmt: (v) => (v ? 'Да' : 'Нет') },
+    needs_12vhpwr: { label: 'Требует 12VHPWR', fmt: (v) => (v ? 'Да' : 'Нет') },
+    recommended_psu_w: { label: 'Рекомендуемый БП', fmt: (v) => `от ${v} Вт` },
+    outputs: { label: 'Видеовыходы' },
+    features: { label: 'Технологии и API' },
+    length_mm: { label: 'Длина', fmt: (v) => `${v} мм` },
+    ram_type: { label: 'Тип памяти' },
+    gb: {
+      label: 'Объём',
+      fmt: (v, cat) => (cat !== 'ram' && Number(v) >= 1000 ? `${Math.round((Number(v) / 1000) * 10) / 10} ТБ` : `${v} ГБ`),
+    },
+    sticks: { label: 'Модулей в комплекте', fmt: (v) => `${v} шт.` },
+    mhz: { label: 'Частота ОЗУ', fmt: (v) => `${v} МГц` },
+    bandwidth_mbs: { label: 'Пропускная способность', fmt: (v) => `${Number(v).toLocaleString('ru-RU')} МБ/с` },
+    timings: { label: 'Схема таймингов' },
+    cl: { label: 'CAS Latency', fmt: (v) => `CL${v}` },
+    voltage_v: { label: 'Напряжение питания', fmt: (v) => `${v} В` },
+    form_factor: { label: 'Форм-фактор' },
+    vrm_tier: { label: 'Питание VRM', fmt: (v) => `${v} / 5` },
+    m2_slots: { label: 'Слоты M.2', fmt: (v) => `${v} шт.` },
+    sata_ports: { label: 'Порты SATA', fmt: (v) => `${v} шт.` },
+    ram_slots: { label: 'Слоты ОЗУ', fmt: (v) => `${v} шт.` },
+    max_ram_gb: { label: 'Макс. объём ОЗУ', fmt: (v) => `${v} ГБ` },
+    has_wifi: { label: 'Встроенный Wi-Fi', fmt: (v) => (v ? 'Да' : 'Нет') },
+    lan_speed: { label: 'Сетевой адаптер (LAN)' },
+    interface: { label: 'Интерфейс' },
+    read_mbs: { label: 'Скорость чтения', fmt: (v) => `${Number(v).toLocaleString('ru-RU')} МБ/с` },
+    write_mbs: { label: 'Скорость записи', fmt: (v) => `${Number(v).toLocaleString('ru-RU')} МБ/с` },
+    tbw: { label: 'Ресурс записи (TBW)', fmt: (v) => `${v} ТБ` },
+    nand_type: { label: 'Тип памяти NAND' },
+    has_dram: { label: 'DRAM-буфер', fmt: (v) => (v ? 'Да' : 'Нет') },
+    rpm: { label: 'Скорость шпинделя', fmt: (v) => `${v} об/мин` },
+    cache_mb: { label: 'Кэш-память HDD', fmt: (v) => `${v} МБ` },
+    wattage: { label: 'Мощность БП', fmt: (v) => `${v} Вт` },
+    efficiency: { label: 'Сертификат КПД' },
+    tier_label: { label: 'Класс надёжности' },
+    atx_standard: { label: 'Стандарт питания' },
+    fan_mm: { label: 'Вентилятор БП', fmt: (v) => `${v} мм` },
+    pfc: { label: 'Коррекция мощности' },
+    psu_tier: { label: 'Уровень элементной базы', fmt: (v) => `${v} / 5` },
+    modular: { label: 'Модульные кабели', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_12vhpwr: { label: 'Разъём 12VHPWR', fmt: (v) => (v ? 'Да' : 'Нет') },
+    pcie_8pin: { label: 'Разъёмы PCIe 8-pin', fmt: (v) => `${v} шт.` },
+    radiator_mm: { label: 'Тип / радиатор кулера', fmt: (v) => (Number(v) > 0 ? `СЖО ${v} мм` : 'Воздушный кулер') },
+    tdp_rating: { label: 'Рассеиваемый TDP', fmt: (v) => `${v} Вт` },
+    noise_dba: { label: 'Уровень шума', fmt: (v) => `${v} дБА` },
+    fan_size_mm: { label: 'Вентилятор(ы)' },
+    fan_rpm: { label: 'Обороты вентилятора' },
+    height_mm: { label: 'Высота кулера', fmt: (v) => `${v} мм` },
+    has_lcd: { label: 'Встроенный дисплей', fmt: (v) => (v ? 'Да' : 'Нет') },
+    supported_sockets: { label: 'Совместимые сокеты', fmt: (v) => (Array.isArray(v) ? v.join(', ') : String(v)) },
+    case_type: { label: 'Типоразмер корпуса' },
+    max_gpu_length_mm: { label: 'Макс. длина видеокарты', fmt: (v) => `${v} мм` },
+    max_cooler_height_mm: { label: 'Макс. высота кулера', fmt: (v) => `${v} мм` },
+    max_psu_length_mm: { label: 'Макс. длина БП', fmt: (v) => `${v} мм` },
+    fans_included: { label: 'Вентиляторы в комплекте', fmt: (v) => `${v} шт.` },
+    airflow_tier: { label: 'Продуваемость шасси', fmt: (v) => `${v} / 4` },
+    dimensions_mm: { label: 'Габариты' },
+    front_ports: { label: 'Порты на панели' },
+    side_panel: { label: 'Боковая стенка' },
+    psu_included: { label: 'Блок питания в комплекте' },
+    supported_form_factors: { label: 'Поддерживаемые платы', fmt: (v) => (Array.isArray(v) ? v.join(', ') : String(v)) },
+    supported_radiators: {
+      label: 'Радиаторы СЖО',
+      fmt: (v) => (Array.isArray(v) && v.length ? v.map((x) => `${x} мм`).join(', ') : 'Нет'),
+    },
+    diagonal_in: { label: 'Диагональ экрана', fmt: (v) => `${v}"` },
+    resolution: { label: 'Разрешение' },
+    res_tier: { label: 'Класс разрешения' },
+    panel_type: { label: 'Тип матрицы' },
+    refresh_hz: { label: 'Частота обновления', fmt: (v) => `${v} Гц` },
+    response_ms: { label: 'Время отклика', fmt: (v) => `${v} мс` },
+    brightness_nits: { label: 'Яркость', fmt: (v) => `${v} кд/м²` },
+    contrast: { label: 'Контрастность' },
+    viewing_angles: { label: 'Углы обзора' },
+    curved: { label: 'Изогнутый экран', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_dp: { label: 'DisplayPort', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_hdmi: { label: 'HDMI', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_usbc: { label: 'USB-C', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_sync: { label: 'Adaptive Sync', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_dgpu: { label: 'Дискретная видеокарта', fmt: (v) => (v ? 'Да' : 'Нет') },
+    ram_gb: { label: 'Оперативная память', fmt: (v) => `${v} ГБ` },
+    ssd_gb: {
+      label: 'Накопитель',
+      fmt: (v) => (Number(v) >= 1000 ? `${Math.round((Number(v) / 1000) * 10) / 10} ТБ` : `${v} ГБ`),
+    },
+    storage_gb: { label: 'Встроенная память', fmt: (v) => `${v} ГБ` },
+    os: { label: 'Операционная система' },
+    ports: { label: 'Разъёмы и порты' },
+    battery_wh: { label: 'Ёмкость батареи', fmt: (v) => `${v} Втч` },
+    battery_mah: { label: 'Ёмкость аккумулятора', fmt: (v) => `${v} мАч` },
+    battery_hours: { label: 'Автономность' },
+    camera_main: { label: 'Основная камера' },
+    camera_mp: { label: 'Основная камера', fmt: (v) => `${v} МП` },
+    camera_front: { label: 'Фронтальная камера' },
+    sensor_mp: { label: 'Матрица камеры' },
+    focus: { label: 'Фокусировка' },
+    sim: { label: 'SIM-карты' },
+    wireless_tech: { label: 'Беспроводные интерфейсы' },
+    has_5g: { label: 'Поддержка 5G', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_lte: { label: 'Поддержка LTE / 4G', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_nfc: { label: 'NFC', fmt: (v) => (v ? 'Да' : 'Нет') },
+    smart_tv: { label: 'Smart TV', fmt: (v) => (v ? 'Да' : 'Нет') },
+    audio_w: { label: 'Мощность звука', fmt: (v) => `${v} Вт` },
+    connection: { label: 'Подключение' },
+    wireless: { label: 'Беспроводное подключение', fmt: (v) => (v ? 'Да' : 'Нет') },
+    switch_type: { label: 'Тип переключателей' },
+    numpad: { label: 'Цифровой блок (NumPad)', fmt: (v) => (v ? 'Да' : 'Нет') },
+    backlight: { label: 'Подсветка', fmt: (v) => (typeof v === 'string' ? v : v ? 'Да' : 'Нет') },
+    dpi: { label: 'Разрешение сенсора', fmt: (v) => `${v} DPI` },
+    sensor_type: { label: 'Тип сенсора' },
+    is_gaming: { label: 'Игровая модель', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_mic: { label: 'Микрофон', fmt: (v) => (v ? 'Да' : 'Нет') },
+    has_anc: { label: 'Шумоподавление (ANC)', fmt: (v) => (v ? 'Да' : 'Нет') },
+    freq_range: { label: 'Частотный диапазон' },
+    impedance_ohm: { label: 'Сопротивление', fmt: (v) => `${v} Ом` },
+    mic_type: { label: 'Тип микрофона' },
+    pattern: { label: 'Направленность' },
+    fps: { label: 'Частота кадров', fmt: (v) => `${v} FPS` },
+    color: { label: 'Цвет' },
+    weight_kg: { label: 'Вес', fmt: (v) => `${v} кг` },
+    weight_g: { label: 'Вес', fmt: (v) => `${v} г` },
+    package_type: { label: 'Комплектация / поставка' },
+  };
+
+  const buildAllSpecsRows = (it) => {
+    const rows = [];
+    const seen = new Set();
+    const pushRow = (label, val) => {
+      if (val === undefined || val === null || val === '') return;
+      const key = `${label}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      rows.push({ label, value: String(val) });
+    };
+
+    pushRow('Категория', CAT_LABELS[it.category] || it.category);
+    if (it.brand) pushRow('Бренд', it.brand);
+    if (it.mpn && it.mpn !== it.id) pushRow('Артикул', it.mpn);
+
+    const bm = it.benchmarks || {};
+    const eff = it.efficiency || {};
+    if (it.category === 'cpu') {
+      const pm = Number(bm.passmark_score || eff.raw_score || 0);
+      if (pm > 0) pushRow('PassMark CPU Mark', Math.round(pm).toLocaleString('ru-RU'));
+    } else if (it.category === 'gpu') {
+      const pm = Number(bm.passmark_score || eff.raw_score || 0);
+      if (pm > 0) pushRow('PassMark G3D Mark', Math.round(pm).toLocaleString('ru-RU'));
+    }
+
+    const s = it.specs || {};
+    for (const [k, rawVal] of Object.entries(s)) {
+      if (rawVal === undefined || rawVal === null || rawVal === '') continue;
+      if (k === 'igpu_score' && !s.has_igpu) continue;
+      if (k === 'height_mm' && Number(rawVal) === 0 && Number(s.radiator_mm || 0) > 0) continue;
+      const def = SPEC_DEFS[k];
+      if (def) {
+        const formatted = def.fmt ? def.fmt(rawVal, it.category, s) : String(rawVal);
+        pushRow(def.label, formatted);
+      } else {
+        const valText =
+          typeof rawVal === 'boolean'
+            ? rawVal
+              ? 'Да'
+              : 'Нет'
+            : Array.isArray(rawVal)
+              ? rawVal.join(', ')
+              : String(rawVal);
+        pushRow(k.replaceAll('_', ' '), valText);
+      }
+    }
+
+    if (it.category === 'ram') {
+      const gb = Number(s.gb || 0);
+      const sticks = Math.max(1, Number(s.sticks || 1));
+      if (gb > 0) pushRow('Объём одного модуля', `${Math.round((gb / sticks) * 10) / 10} ГБ`);
+      if (Number(s.cl || 0) > 0 && Number(s.mhz || 0) > 0) {
+        const ns = ((2000 * Number(s.cl)) / Number(s.mhz)).toFixed(1);
+        pushRow('Реальная латентность', `${ns} нс`);
+      }
+    }
+
+    return rows;
+  };
+
+  const openPriceHistoryModal = async (itemId, ctx = null) => {
     const dlg = $('price-history-dialog');
     const body = $('ph-dialog-body');
     if (!dlg || !body) return;
-    $('ph-dialog-title').textContent = 'Карточка товара и аналитика цены';
-    body.innerHTML = '<p class="field-hint">Загружаем аналитику, рейтинг магазинов и историю цен из Cloudflare D1...</p>';
+    $('ph-dialog-title').textContent = 'Карточка товара';
+    $('ph-dialog-sub').textContent = '';
+    body.innerHTML = '<p class="field-hint">Загружаем характеристики и предложения…</p>';
     if (!dlg.open) dlg.showModal();
 
     window.KonfigV4?.recordRecentView?.(itemId);
@@ -989,6 +1280,7 @@
     try {
       const res = await fetch(`/api/item/${encodeURIComponent(itemId)}?city=${encodeURIComponent(city)}`);
       const data = await res.json();
+      B().updateDegradedBanner?.(res, data);
       if (!data.ok || !data.item) {
         body.innerHTML = '<p class="field-hint">Товар не найден.</p>';
         return;
@@ -1000,18 +1292,101 @@
       const bt = data.buy_timing || null;
       const flags = data.red_flags || [];
       const alts = data.alternatives || [];
+      const eff = it.efficiency || {};
       const isFav = window.KonfigV4?.isFavorite ? window.KonfigV4.isFavorite(it.id) : false;
-      const specs = formatItemSpecs(it);
+      const inCompare = hub.compareIds.includes(it.id);
+      const isPc = PC_CATS.has(it.category);
+      const isCfg = CONFIGURATOR_CATS.has(it.category);
       const savedContact = localStorage.getItem(CONTACT_KEY) || '';
       const defTarget = Math.max(500, Math.round((it.price * 0.92) / 100) * 100);
       const itemLink = `${window.location.origin}/?item=${encodeURIComponent(it.id)}`;
+      const bestOffer = offers[0] || null;
 
       $('ph-dialog-title').textContent = it.name;
-      $('ph-dialog-sub').textContent = `${CAT_LABELS[it.category] || it.category} · ${it.brand} · Предложений в наличии: ${offers.length}`;
+      $('ph-dialog-sub').textContent = `${CAT_LABELS[it.category] || it.category}, ${it.brand}`;
 
-      const extLinks = (B().extLinks ? B().extLinks(it.name) : [])
-        .map((l) => `<a class="btn-secondary btn-sm" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
+      const scoreVal = Number.isFinite(Number(eff.score)) ? `${Math.round(Number(eff.score))} / 100` : `${Math.round(Number(it.overall_score || 0))} / 100`;
+      const benefitVal = Number.isFinite(Number(eff.benefit)) ? `${Math.round(Number(eff.benefit))} / 100` : `${Math.round(Number(it.value_index || 0))} / 100`;
+
+      const fallbackRows = !data.spec_sheet?.groups?.length ? buildAllSpecsRows(it) : [];
+      const sheet = data.spec_sheet?.groups?.length
+        ? data.spec_sheet
+        : {
+            highlights: fallbackRows.slice(3, 9),
+            groups: fallbackRows.length ? [{ id: 'all', title: 'Параметры', rows: fallbackRows }] : [],
+            total_count: fallbackRows.length,
+            has_sparse_source: fallbackRows.length < 7,
+          };
+
+      hub.lastSpecsText = `${it.name}\n` + sheet.groups
+        .map((g) => `\n${g.title}:\n` + g.rows.map((r) => `  ${r.label}: ${r.value}`).join('\n'))
+        .join('\n');
+
+      const highlightsHtml = sheet.highlights?.length
+        ? `<div class="specs-highlights-grid">
+             ${sheet.highlights
+               .map(
+                 (h) => `<div class="specs-hl-tile"><span>${esc(h.label)}</span><strong>${esc(h.value)}</strong></div>`
+               )
+               .join('')}
+           </div>`
+        : '';
+
+      const sparseNoteHtml = sheet.has_sparse_source
+        ? `<div class="specs-sparse-note">
+             <span>Магазин не передал подробные характеристики этой модели в прайс-листе.</span>
+             ${bestOffer ? `<a class="btn-secondary btn-sm" href="${esc(safeUrl(bestOffer.url))}" target="_blank" rel="noopener noreferrer">Характеристики в ${esc(bestOffer.store_name)} ↗</a>` : ''}
+           </div>`
+        : '';
+
+      const descCleanText = it.description
+        ? String(it.description).replace(/\s*[\u00b7\u2022\u2219\u22c5\u2027]\s*/g, ', ').trim()
+        : '';
+      const descClean = descCleanText && descCleanText.toLowerCase() !== String(it.name || '').trim().toLowerCase();
+      const specsGroupsHtml = sheet.groups
+        .map(
+          (g) => `<div class="specs-group" data-spec-group="${esc(g.id)}">
+            <div class="specs-group-title">${esc(g.title)}</div>
+            <dl class="specs-full-grid">
+              ${g.rows
+                .map(
+                  (r) => `<div class="specs-full-row" data-spec-text="${esc(`${r.label} ${r.value}`.toLowerCase())}">
+                    <dt class="specs-full-key">${esc(r.label)}</dt>
+                    <dd class="specs-full-val">${esc(r.value)}</dd>
+                  </div>`
+                )
+                .join('')}
+            </dl>
+          </div>`
+        )
         .join('');
+
+      const specsTableHtml = `
+        <div class="specs-full-section">
+          <div class="specs-toolbar">
+            <h3 class="modal-section-heading" style="margin:0">Все характеристики (${sheet.total_count})</h3>
+            <div class="specs-toolbar-controls">
+              ${sheet.total_count >= 8 ? `<input type="search" id="ph-specs-filter" class="specs-filter-input" placeholder="Фильтр характеристик…">` : ''}
+              <button type="button" class="btn-secondary btn-sm" id="ph-copy-specs-btn">Копировать</button>
+            </div>
+          </div>
+          ${highlightsHtml}
+          ${specsGroupsHtml}
+          ${sparseNoteHtml}
+          ${descClean ? `<p class="specs-full-desc"><strong>Исходное описание магазина:</strong> ${esc(descCleanText)}</p>` : ''}
+        </div>
+      `;
+
+      const heroImg = safeImgUrl(it.image_url);
+      const thumbHtml = heroImg
+        ? `<img class="profile-hero-img" src="${esc(heroImg)}" alt="${esc(it.name)}" referrerpolicy="no-referrer">`
+        : '';
+
+      const flagsHtml = flags.length
+        ? `<div class="profile-flags-box">${flags
+            .map((f) => `<div class="profile-flag-item ${f.level === 'warn' ? 'is-warn' : 'is-info'}">${f.level === 'warn' ? (IC().alert || '') : (IC().info || '')}<div>${esc(f.text)}</div></div>`)
+            .join('')}</div>`
+        : '';
 
       const timingCls = bt?.verdict === 'buy_now' ? 'is-ok' : bt?.verdict === 'wait_sniper' ? 'is-warn' : 'is-neutral';
       const timingHtml = bt
@@ -1021,33 +1396,26 @@
               <div class="profile-timing-detail">${esc(bt.detail)}</div>
             </div>
             <div class="profile-timing-actions">
-              <button type="button" class="btn-primary btn-sm" data-open-map-item="${esc(it.id)}">На карте</button>
-              <button type="button" class="btn-secondary btn-sm" data-toggle-fav="${esc(it.id)}">${isFav ? '♥ В избранном' : '♡ В избранное'}</button>
-              <button type="button" class="btn-secondary btn-sm" data-add-to-garage-id="${esc(it.id)}" data-add-to-garage-name="${esc(it.name)}" data-add-to-garage-cat="${esc(it.category)}" data-add-to-garage-price="${it.price}">В мой гараж</button>
+              <button type="button" class="btn-secondary btn-sm" data-open-map-item="${esc(it.id)}">На карте</button>
+              <button type="button" class="btn-secondary btn-sm" data-add-to-garage-id="${esc(it.id)}" data-add-to-garage-name="${esc(it.name)}" data-add-to-garage-cat="${esc(it.category)}" data-add-to-garage-price="${it.price}">В Коллекцию</button>
               <button type="button" class="btn-secondary btn-sm" data-copy-item-link="${esc(itemLink)}">Ссылка</button>
             </div>
           </div>`
         : '';
 
-      const flagsHtml = flags.length
-        ? `<div class="profile-flags-box">${flags
-            .map((f) => `<div class="profile-flag-item ${f.level === 'warn' ? 'is-warn' : 'is-info'}"><strong>${f.level === 'warn' ? '⚠ Красный флаг:' : 'ℹ Совет:'}</strong> ${esc(f.text)}</div>`)
-            .join('')}</div>`
-        : '';
-
-      const thumbHtml = it.image_url
-        ? `<img class="profile-hero-img" src="${esc(it.image_url)}" alt="${esc(it.name)}" referrerpolicy="no-referrer">`
-        : '';
+      const extLinks = (B().extLinks ? B().extLinks(it.name) : [])
+        .map((l) => `<a class="btn-secondary btn-sm" href="${esc(safeUrl(l.href))}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
+        .join('');
 
       const altsHtml = alts.length
-        ? `<h3 class="modal-section-heading">Похожие выгодные альтернативы (${alts.length})</h3>
+        ? `<h4 class="modal-section-heading">Похожие альтернативы (${alts.length})</h4>
            <div class="profile-alts-grid">
              ${alts
                .map((a) => {
-                 const diffTxt = a.price_diff < 0 ? `дешевле на ${fmtPrice(Math.abs(a.price_diff))}` : a.price_diff > 0 ? `дороже на ${fmtPrice(a.price_diff)}` : 'та же цена';
+                 const diffTxt = a.price_diff < 0 ? `−${fmtPrice(Math.abs(a.price_diff))}` : a.price_diff > 0 ? `+${fmtPrice(a.price_diff)}` : 'та же цена';
                  return `<div class="profile-alt-card">
                    <div class="profile-alt-name">${esc(a.name)}</div>
-                   <div class="profile-alt-meta">${fmtPrice(a.price)} · ${esc(diffTxt)} · ${esc(a.store)}</div>
+                   <div class="profile-alt-meta">${fmtPrice(a.price)} (${esc(diffTxt)})</div>
                    <div class="profile-alt-btns">
                      <button type="button" class="row-tool-btn" data-open-history="${esc(a.id)}">Открыть</button>
                      <button type="button" class="row-tool-btn" data-toggle-compare="${esc(a.id)}">Сравнить</button>
@@ -1062,70 +1430,82 @@
         <div class="profile-top-row">
           ${thumbHtml}
           <div class="profile-top-meta">
-            <div class="part-specs-line">${specs.map((sp) => `<span class="spec-pill">${esc(sp)}</span>`).join('')}</div>
-            <div class="ph-kpi-grid">
+            <div class="ph-summary-kpis">
               <div class="ph-kpi"><span>Лучшая цена</span><strong>${fmtPrice(it.price)}</strong></div>
-              <div class="ph-kpi"><span>Минимум (90 дн.)</span><strong>${fmtPrice(ps.min_90d || it.price)}</strong></div>
-              <div class="ph-kpi"><span>Медиана (90 дн.)</span><strong>${fmtPrice(ps.median_90d || it.price)}</strong></div>
-              <div class="ph-kpi"><span>Максимум (90 дн.)</span><strong>${fmtPrice(ps.max_90d || it.price)}</strong></div>
+              <div class="ph-kpi"><span>Балл</span><strong>${esc(scoreVal)}</strong></div>
+              <div class="ph-kpi is-benefit"><span>Выгода</span><strong>${esc(benefitVal)}</strong></div>
+            </div>
+            <div class="ph-quick-actions">
+              ${bestOffer ? `<a class="btn-primary btn-sm" href="${esc(safeUrl(bestOffer.url))}" target="_blank" rel="noopener noreferrer">Купить в ${esc(bestOffer.store_name)} ↗</a>` : ''}
+              ${isCfg ? `<button type="button" class="btn-secondary btn-sm" data-add-to-configurator="${esc(it.id)}" data-cfg-slot-cat="${esc(it.category)}">В Конфигуратор</button>` : ''}
+              ${isPc && !ctx?.builderCat ? `<button type="button" class="btn-secondary btn-sm" data-pin-to-builder="${esc(it.id)}" data-pin-cat="${esc(it.category)}" data-pin-price="${Number(it.price || 0)}">В Подбор ПК</button>` : ''}
+              <button type="button" class="btn-secondary btn-sm ${inCompare ? 'is-pinned' : ''}" data-toggle-compare="${esc(it.id)}">${inCompare ? 'В сравнении' : 'Сравнить'}</button>
+              <button type="button" class="btn-secondary btn-sm" data-toggle-fav="${esc(it.id)}">${isFav ? 'В избранном' : 'Избранное'}</button>
             </div>
           </div>
         </div>
 
-        ${timingHtml}
+        ${specsTableHtml}
+
         ${flagsHtml}
 
-        <h3 class="modal-section-heading">Все предложения и рейтинг доверия (${offers.length})</h3>
+        <h3 class="modal-section-heading">Где купить (${offers.length})</h3>
         <div class="ph-offers-list">
           ${offers
             .map((o) => {
               const delivBadge = o.pickup_free
-                ? `Самовывоз 0 ₽ (курьер ~${fmtPrice(o.courier_cost || 490)})`
-                : `ПВЗ ~${fmtPrice(o.delivery_cost || 0)} · итого ${fmtPrice(o.total_with_delivery || o.price)}`;
-              return `<div class="cart-item-row">
+                ? 'Самовывоз 0 ₽'
+                : `Доставка ~${fmtPrice(o.delivery_cost || 0)}`;
+              const isSelectedForBuild = ctx?.builderCat && ctx?.selectedStoreId === o.store_id;
+              const selectBuildBtn = ctx?.builderCat
+                ? `<button type="button" class="${isSelectedForBuild ? 'btn-secondary' : 'row-tool-btn'} btn-sm" data-pick-builder-offer-cat="${esc(ctx.builderCat)}" data-pick-builder-offer-store="${esc(o.store_id)}" ${isSelectedForBuild ? 'disabled' : ''}>${isSelectedForBuild ? 'В сборке' : 'Выбрать'}</button>`
+                : '';
+              return `<div class="cart-item-row ${isSelectedForBuild ? 'is-active-offer' : ''}">
                 <div class="cart-item-info">
-                  <div class="cart-item-cat">
-                    ${esc(o.store_name)}
-                    <span class="trust-stars">★ ${Number(o.store_rating || 4.6).toFixed(1)}</span>
-                    <span class="trust-meta">· ${o.years_on_market || 10} лет · ${esc(o.warranty_note || 'Гарантия')}</span>
-                  </div>
+                  <div class="cart-item-cat">${esc(o.store_name)}, ${esc(delivBadge)}${o.days_label ? `, ${esc(o.days_label)}` : ''}</div>
                   <div class="cart-item-name">${esc(o.raw_title || it.name)}</div>
-                  <div class="cart-item-deliv-note">${esc(delivBadge)} · ${esc(o.days_label || '')}</div>
                 </div>
                 <div class="cart-item-right">
                   <span class="cart-item-price">${fmtPrice(o.price)}</span>
-                  <a class="buy-link-btn btn-sm" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
+                  ${selectBuildBtn}
+                  <a class="buy-link-btn btn-sm" href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">Купить ↗</a>
                 </div>
               </div>`;
             })
             .join('')}
         </div>
 
-        <div class="ph-chart-card">
-          ${buildPriceChartSvg(hist)}
-          <div class="ph-chart-note">Дневная история цен собирается автоматически в Cloudflare D1.</div>
-        </div>
-
-        <div class="ph-sniper-box">
-          <div class="ph-sniper-head">
-            <strong>🎯 Поставить Снайпер цены на этот товар</strong>
-            <div class="ph-quick-pcts">
-              <button type="button" class="chip-btn" data-ph-pct="0.95">−5%</button>
-              <button type="button" class="chip-btn" data-ph-pct="0.90">−10%</button>
-              <button type="button" class="chip-btn" data-ph-pct="0.85">−15%</button>
+        <details class="ph-more-details">
+          <summary>История цен, снайпер, карта и аналоги</summary>
+          <div class="ph-more-body">
+            ${timingHtml}
+            <div class="ph-kpi-grid">
+              <div class="ph-kpi"><span>Минимум (90 дн.)</span><strong>${fmtPrice(ps.min_90d || it.price)}</strong></div>
+              <div class="ph-kpi"><span>Медиана (90 дн.)</span><strong>${fmtPrice(ps.median_90d || it.price)}</strong></div>
+              <div class="ph-kpi"><span>Максимум (90 дн.)</span><strong>${fmtPrice(ps.max_90d || it.price)}</strong></div>
             </div>
+            <div class="ph-chart-card">
+              ${data.history_available === false ? '<p class="field-hint">История цен временно недоступна в режиме резервного снимка.</p>' : buildPriceChartSvg(hist)}
+            </div>
+            <div class="ph-sniper-box">
+              <div class="ph-sniper-head">
+                <strong class="ph-sniper-title">${IC().target || ''}<span>Снайпер цены</span></strong>
+                <div class="ph-quick-pcts">
+                  <button type="button" class="chip-btn" data-ph-pct="0.95">−5%</button>
+                  <button type="button" class="chip-btn" data-ph-pct="0.90">−10%</button>
+                  <button type="button" class="chip-btn" data-ph-pct="0.85">−15%</button>
+                </div>
+              </div>
+              <div class="ph-sniper-row">
+                <input type="number" id="ph-target-input" class="search-input" value="${defTarget}" min="100" step="100" data-base-price="${it.price}">
+                <input type="text" id="ph-contact-input" class="search-input ${hub.telegramBotConfigured ? '' : 'is-hidden'}" value="${esc(savedContact)}" placeholder="Числовой Telegram Chat ID (опционально)">
+                <button type="button" class="btn-primary btn-sm" id="ph-create-alert-btn" data-alert-item-id="${esc(it.id)}">Следить</button>
+              </div>
+            </div>
+            ${altsHtml}
+            <div class="ph-ext-row">${extLinks}</div>
           </div>
-          <div class="ph-sniper-row">
-            <input type="number" id="ph-target-input" class="search-input" value="${defTarget}" min="100" step="100" data-base-price="${it.price}">
-            <input type="text" id="ph-contact-input" class="search-input" value="${esc(savedContact)}" placeholder="Telegram Chat ID или @username (опционально)">
-            <button type="button" class="btn-primary btn-sm" id="ph-create-alert-btn" data-alert-item-id="${esc(it.id)}">Следить</button>
-          </div>
-        </div>
-
-        ${altsHtml}
-
-        <h3 class="modal-section-heading">Быстрая сверка на закрытых маркетплейсах</h3>
-        <div class="ph-ext-row">${extLinks}</div>
+        </details>
       `;
     } catch {
       body.innerHTML = '<p class="field-hint">Не удалось загрузить карточку товара.</p>';
@@ -1135,42 +1515,87 @@
   // ---------- 6. Price Sniper View (/api/alerts) ----------
 
   const createAlertCall = async (itemId, targetPrice, contact) => {
-    if (contact) {
+    const cleanContact = String(contact || '').trim();
+    if (cleanContact.startsWith('@')) {
+      toast('Укажите числовой Telegram Chat ID — @username не поддерживается');
+      return false;
+    }
+    if (cleanContact && !/^-?\d{5,15}$/.test(cleanContact)) {
+      toast('Telegram Chat ID должен состоять из цифр (или оставьте поле пустым)');
+      return false;
+    }
+    if (cleanContact && (hub.telegramBotConfigured === false || (hub.telegramBotConfigured === undefined && !B().getMeta?.()?.telegram_bot_configured))) {
+      toast('Telegram-бот не настроен на сервере; оставьте поле пустым для веб-отслеживания');
+      return false;
+    }
+    if (cleanContact) {
       try {
-        localStorage.setItem(CONTACT_KEY, contact);
+        localStorage.setItem(CONTACT_KEY, cleanContact);
       } catch {
         // ignore
       }
     }
+    const okSess = B().ensureUserSession ? await B().ensureUserSession() : true;
+    if (!okSess) {
+      toast('Не удалось открыть защищённую пользовательскую сессию');
+      return false;
+    }
     const res = await fetch('/api/alerts', {
       method: 'POST',
+      credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ item_id: itemId, target_price: Number(targetPrice), contact }),
+      body: JSON.stringify({ item_id: itemId, target_price: Number(targetPrice), contact: cleanContact }),
     });
     const data = await res.json();
     if (!data.ok) {
       toast(data.error || 'Не удалось создать отслеживание');
       return false;
     }
-    toast(data.alert?.status === 'triggered' ? 'Цена уже ниже цели! Снайпер сработал.' : 'Снайпер цены активирован');
+    try {
+      localStorage.setItem(HAS_ALERTS_KEY, '1');
+    } catch {
+      // ignore
+    }
+    toast(data.alert?.status === 'triggered' ? 'Цена уже ниже цели — снайпер сработал' : 'Снайпер цены активирован');
     fetchAlerts();
     return true;
   };
 
   const fetchAlerts = async () => {
     try {
-      const res = await fetch('/api/alerts');
-      const data = await res.json();
-      if (!data.ok) return;
+      let res = await fetch('/api/alerts', { credentials: 'same-origin' });
+      let data = await res.json();
+      if (res.ok && data?.ok && data.authenticated === false && !data.degraded_mode && getOwnerKey() && B().ensureUserSession) {
+        await B().ensureUserSession();
+        res = await fetch('/api/alerts', { credentials: 'same-origin' });
+        data = await res.json();
+      }
+      if (!res.ok || !data?.ok) return;
       hub.alerts = data.alerts || [];
+      if (!data.degraded_mode && res.headers?.get?.('X-Data-Origin') !== 'snapshot') {
+        try {
+          if (hub.alerts.length > 0) localStorage.setItem(HAS_ALERTS_KEY, '1');
+          else if (data.authenticated) localStorage.removeItem(HAS_ALERTS_KEY);
+        } catch {
+          // ignore
+        }
+      }
       const badge = $('nav-sniper-count');
-      if (badge) badge.textContent = String(hub.alerts.length);
+      if (badge) {
+        badge.textContent = String(hub.alerts.length);
+        badge.classList.toggle('is-hidden', hub.alerts.length === 0);
+      }
+
+      const botReady = Boolean(data.telegram_bot_configured ?? (data.telegram_configured && data.bot_username));
+      hub.telegramBotConfigured = botReady;
+      $('sniper-tg-field')?.classList.toggle('is-hidden', !botReady);
+      $('ph-contact-input')?.classList.toggle('is-hidden', !botReady);
 
       const stEl = $('sniper-tg-status');
       if (stEl) {
-        stEl.textContent = data.telegram_configured
-          ? `Telegram-бот активен${data.bot_username ? ` (@${data.bot_username})` : ''} · Cron 6ч`
-          : 'Cloudflare D1 активен · Cron 6ч (добавьте TG_BOT_TOKEN для пушей в Telegram)';
+        stEl.textContent = botReady
+          ? `Telegram-бот активен (@${data.bot_username}), проверка раз в сутки (04:00 UTC)`
+          : 'Веб-отслеживание в Cloudflare D1, проверка раз в сутки (04:00 UTC)';
       }
 
       const listEl = $('sniper-alerts-list');
@@ -1189,7 +1614,7 @@
           return `<div class="sniper-alert-card ${triggered ? 'is-triggered' : ''}">
             <div class="sniper-alert-main">
               <div class="cat-card-tags">
-                <span class="status-tag ${triggered ? 'is-ok' : 'is-warn'}">${triggered ? 'Цель достигнута!' : `Осталось −${fmtPrice(diff)}`}</span>
+                <span class="status-tag ${triggered ? 'is-ok' : 'is-warn'}">${triggered ? 'Цель достигнута' : `Осталось −${fmtPrice(diff)}`}</span>
                 <span class="part-cat-tag">${esc(CAT_LABELS[a.category] || a.category)}</span>
                 ${a.contact ? `<span class="spec-pill">TG: ${esc(a.contact)}</span>` : '<span class="spec-pill">Веб-отслеживание</span>'}
               </div>
@@ -1201,7 +1626,7 @@
               </div>
             </div>
             <div class="sniper-alert-actions">
-              ${a.live_url ? `<a class="buy-link-btn btn-sm" href="${esc(a.live_url)}" target="_blank" rel="noopener noreferrer">Купить ↗</a>` : ''}
+              ${a.live_url && safeUrl(a.live_url) !== '#' ? `<a class="buy-link-btn btn-sm" href="${esc(safeUrl(a.live_url))}" target="_blank" rel="noopener noreferrer">Купить ↗</a>` : ''}
               <button type="button" class="row-tool-btn" data-open-history="${esc(a.item_id)}">График</button>
               <button type="button" class="row-tool-btn" data-delete-alert="${esc(a.id)}">Удалить</button>
             </div>
@@ -1226,12 +1651,36 @@
       switchView('catalog');
     });
 
-    // Global Search input & '/' shortcut
+    // Global Search input, mobile focus state, clear button, & '/' shortcut (K10)
     const gsInput = $('global-search-input');
+    const gsClear = $('global-search-clear');
+    const gsWrap = gsInput?.closest('.spotlight-wrap');
+    const topbarEl = document.querySelector('.stage-topbar');
+    const syncSearchClear = () => {
+      const hasVal = Boolean(gsInput && gsInput.value.trim().length > 0);
+      gsWrap?.classList.toggle('has-value', hasVal);
+      gsClear?.classList.toggle('is-hidden', !hasVal);
+    };
     if (gsInput) {
+      syncSearchClear();
+      gsInput.addEventListener('focus', () => {
+        topbarEl?.classList.add('is-search-active');
+        syncSearchClear();
+      });
+      gsInput.addEventListener('blur', () => {
+        setTimeout(() => {
+          if (!gsWrap?.contains(document.activeElement)) {
+            const dd = $('global-search-dropdown');
+            if (!dd || dd.classList.contains('is-hidden')) {
+              topbarEl?.classList.remove('is-search-active');
+            }
+          }
+        }, 160);
+      });
       gsInput.addEventListener('input', (e) => {
         clearTimeout(hub.globalSearchTimer);
         const val = e.target.value;
+        syncSearchClear();
         hub.globalSearchTimer = setTimeout(() => runGlobalSearch(val), 130);
       });
       gsInput.addEventListener('keydown', (e) => {
@@ -1248,6 +1697,16 @@
           closeSearchDropdown();
           gsInput.blur();
         }
+      });
+    }
+    if (gsClear && gsInput) {
+      gsClear.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        gsInput.value = '';
+        syncSearchClear();
+        $('global-search-dropdown')?.classList.add('is-hidden');
+        gsInput.focus();
       });
     }
 
@@ -1279,22 +1738,34 @@
       }
     });
 
-    // Global delegated clicks for History, Compare, Pin-to-Builder, Remove-Compare, Delete-Alert
+    // Brand lockups navigate cleanly to Home view inside SPA
+    document.querySelectorAll('.brand-lockup, .mobile-brand-mini').forEach((el) => {
+      el.addEventListener('click', (e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        switchView('home');
+      });
+    });
+
+    // Global delegated clicks for Home cards, History, Compare, Pin-to-Builder, Remove-Compare, Delete-Alert
     document.addEventListener('click', async (e) => {
-      const histBtn = e.target.closest('[data-open-history]');
-      if (histBtn) {
-        openPriceHistoryModal(histBtn.dataset.openHistory);
+      const homeCatLink = e.target.closest('[data-home-cat]');
+      if (homeCatLink && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        e.preventDefault();
+        openCatalogCategory(homeCatLink.dataset.homeCat);
         return;
       }
 
       const cmpBtn = e.target.closest('[data-toggle-compare]');
       if (cmpBtn) {
+        e.stopPropagation();
         toggleCompareId(cmpBtn.dataset.toggleCompare);
         return;
       }
 
       const rmCmp = e.target.closest('[data-remove-compare]');
       if (rmCmp) {
+        e.stopPropagation();
         hub.compareIds = hub.compareIds.filter((id) => id !== rmCmp.dataset.removeCompare);
         saveCompareIds();
         updateCompareButtonsUI();
@@ -1302,10 +1773,37 @@
         return;
       }
 
+      const openViewBtn = e.target.closest('[data-open-view]');
+      if (openViewBtn) {
+        e.stopPropagation();
+        switchView(openViewBtn.dataset.openView);
+        return;
+      }
+
+      const addCfgBtn = e.target.closest('[data-add-to-configurator]');
+      if (addCfgBtn && window.KonfigConfigurator?.setPart) {
+        e.stopPropagation();
+        if ($('price-history-dialog')?.open) $('price-history-dialog').close();
+        if ($('cfg-picker-dialog')?.open) $('cfg-picker-dialog').close();
+        switchView('configurator');
+        await window.KonfigConfigurator.setPart(addCfgBtn.dataset.cfgSlotCat, addCfgBtn.dataset.addToConfigurator);
+        return;
+      }
+
       const pinBld = e.target.closest('[data-pin-to-builder]');
       if (pinBld && B().pinPartInBuilder) {
+        e.stopPropagation();
+        if ($('price-history-dialog')?.open) $('price-history-dialog').close();
         switchView('builder');
-        await B().pinPartInBuilder(pinBld.dataset.pinCat, pinBld.dataset.pinToBuilder);
+        await B().pinPartInBuilder(pinBld.dataset.pinCat, pinBld.dataset.pinToBuilder, Number(pinBld.dataset.pinPrice || 0));
+        return;
+      }
+
+      if (e.target.closest('[data-toggle-fav],[data-open-map-item],a[href]')) return;
+
+      const histBtn = e.target.closest('[data-open-history]');
+      if (histBtn) {
+        openPriceHistoryModal(histBtn.dataset.openHistory);
         return;
       }
 
@@ -1326,7 +1824,10 @@
 
       const delAlert = e.target.closest('[data-delete-alert]');
       if (delAlert) {
-        const res = await fetch(`/api/alerts/${encodeURIComponent(delAlert.dataset.deleteAlert)}`, { method: 'DELETE' });
+        const res = await fetch(`/api/alerts/${encodeURIComponent(delAlert.dataset.deleteAlert)}`, {
+          method: 'DELETE',
+          credentials: 'same-origin',
+        });
         if (res.ok) {
           toast('Отслеживание удалено');
           fetchAlerts();
@@ -1371,6 +1872,14 @@
       hub.cat = btn.dataset.catTab;
       resetSubFacets();
       fetchCatalog(false);
+      try {
+        const u = new URL(window.location.href);
+        if (hub.view === 'catalog' && hub.cat && hub.cat !== 'all') u.searchParams.set('cat', hub.cat);
+        else u.searchParams.delete('cat');
+        window.history.replaceState(null, '', u.toString());
+      } catch {
+        // ignore
+      }
     });
 
     $('cat-search-input')?.addEventListener('input', (e) => {
@@ -1400,7 +1909,7 @@
       fetchCatalog(true);
     });
 
-    $('cat-reset-filters-btn')?.addEventListener('click', () => {
+    const resetAllCatalog = () => {
       hub.q = '';
       hub.group = 'all';
       hub.cat = 'all';
@@ -1414,7 +1923,11 @@
       if ($('cat-only-deals')) $('cat-only-deals').checked = false;
       fetchCatalog(false);
       toast('Фильтры каталога сброшены');
-    });
+    };
+
+    $('open-catalog-facets-btn')?.addEventListener('click', () => $('catalog-facets-dialog')?.showModal());
+    $('cat-reset-filters-btn')?.addEventListener('click', resetAllCatalog);
+    $('cat-drawer-reset-btn')?.addEventListener('click', resetAllCatalog);
 
     $('cat-brand-chips')?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-f-brand]');
@@ -1485,7 +1998,45 @@
     $('compare-tray-go-btn')?.addEventListener('click', () => switchView('compare'));
 
     // Price History / Full Product Profile modal inline actions
+    $('price-history-dialog')?.addEventListener('input', (e) => {
+      if (e.target.id !== 'ph-specs-filter') return;
+      const q = e.target.value.trim().toLowerCase();
+      const wrap = $('price-history-dialog');
+      wrap.querySelectorAll('.specs-group').forEach((grp) => {
+        let visible = 0;
+        grp.querySelectorAll('.specs-full-row').forEach((row) => {
+          const ok = !q || (row.dataset.specText || '').includes(q);
+          row.classList.toggle('is-hidden', !ok);
+          if (ok) visible++;
+        });
+        grp.classList.toggle('is-hidden', visible === 0);
+      });
+    });
+
     $('price-history-dialog')?.addEventListener('click', async (e) => {
+      if (e.target.closest('#ph-copy-specs-btn')) {
+        try {
+          await navigator.clipboard.writeText(hub.lastSpecsText || '');
+          toast('Характеристики скопированы');
+        } catch {
+          toast('Не удалось скопировать');
+        }
+        return;
+      }
+      const pickOfferBtn = e.target.closest('[data-pick-builder-offer-cat]');
+      if (pickOfferBtn && B().selectBuilderOffer) {
+        const cat = pickOfferBtn.dataset.pickBuilderOfferCat;
+        const sid = pickOfferBtn.dataset.pickBuilderOfferStore;
+        B().selectBuilderOffer(cat, sid);
+        $('price-history-dialog')?.querySelectorAll('[data-pick-builder-offer-cat]').forEach((b) => {
+          const sel = b.dataset.pickBuilderOfferStore === sid;
+          b.disabled = sel;
+          b.textContent = sel ? 'В сборке' : 'Выбрать';
+          b.className = `${sel ? 'btn-secondary' : 'row-tool-btn'} btn-sm`;
+          b.closest('.cart-item-row')?.classList.toggle('is-active-offer', sel);
+        });
+        return;
+      }
       const pctBtn = e.target.closest('[data-ph-pct]');
       if (pctBtn) {
         const inp = $('ph-target-input');
@@ -1511,6 +2062,61 @@
         }
       }
     });
+
+    // Interactive price history chart crosshair & readout
+    const phDlg = $('price-history-dialog');
+    if (phDlg) {
+      phDlg.addEventListener('pointermove', (e) => {
+        const col = e.target.closest('.chart-hit-col');
+        if (!col) return;
+        const card = col.closest('.ph-chart-card');
+        if (!card) return;
+        const line = card.querySelector('#ph-chart-crosshair');
+        if (line) {
+          line.setAttribute('x1', col.dataset.ptX || '0');
+          line.setAttribute('x2', col.dataset.ptX || '0');
+          line.classList.add('is-active');
+        }
+        const idx = col.dataset.ptIdx;
+        card.querySelectorAll('.chart-dot').forEach((d) => {
+          const active = d.dataset.dotIdx === idx;
+          d.classList.toggle('is-active', active);
+          d.setAttribute('r', active ? '5.5' : '3.5');
+        });
+        const ro = card.querySelector('#ph-chart-readout');
+        if (ro) {
+          const dt = ro.querySelector('.ph-ro-date');
+          const st = ro.querySelector('.ph-ro-store');
+          const pr = ro.querySelector('.ph-ro-price');
+          if (dt) dt.textContent = col.dataset.ptDate || '';
+          if (st) st.textContent = col.dataset.ptStore || '—';
+          if (pr) pr.textContent = col.dataset.ptPrice || '';
+        }
+      });
+
+      phDlg.addEventListener('pointerout', (e) => {
+        const svg = e.target.closest('.price-chart-svg');
+        if (!svg || svg.contains(e.relatedTarget)) return;
+        const card = svg.closest('.ph-chart-card');
+        if (!card) return;
+        card.querySelector('#ph-chart-crosshair')?.classList.remove('is-active');
+        const dots = [...card.querySelectorAll('.chart-dot')];
+        dots.forEach((d, i) => {
+          const isLast = i === dots.length - 1;
+          d.classList.toggle('is-active', isLast);
+          d.setAttribute('r', isLast ? '4.5' : '3.5');
+        });
+        const ro = card.querySelector('#ph-chart-readout');
+        if (ro) {
+          const dt = ro.querySelector('.ph-ro-date');
+          const st = ro.querySelector('.ph-ro-store');
+          const pr = ro.querySelector('.ph-ro-price');
+          if (dt) dt.textContent = ro.dataset.defDate || '';
+          if (st) st.textContent = ro.dataset.defStore || '—';
+          if (pr) pr.textContent = ro.dataset.defPrice || '';
+        }
+      });
+    }
 
     // Sniper view quick-add picker
     $('sniper-item-search')?.addEventListener('input', (e) => {
@@ -1571,9 +2177,10 @@
       else if (hub.view === 'compare') fetchAndRenderCompare();
     });
     window.addEventListener('konfig:catalog-updated', () => {
-      if (hub.view === 'catalog') fetchCatalog(false);
+      if (hub.view === 'heatmap') window.KonfigHeatmap?.load?.(true);
+      else if (hub.view === 'catalog') fetchCatalog(false);
       else if (hub.view === 'deals') fetchDeals();
-      fetchAlerts();
+      if (hub.view === 'sniper' || hub.alerts.length > 0) fetchAlerts();
     });
   };
 
@@ -1584,20 +2191,39 @@
     if ($('sniper-contact') && savedContact) $('sniper-contact').value = savedContact;
 
     bindHubEvents();
-    fetchAlerts();
 
-    // Respect ?view=, ?q= and ?item= on initial page load
+    // Respect ?view=, ?cat=, ?q= and ?item= on initial page load
     const qp = new URLSearchParams(window.location.search);
     const v = qp.get('view');
     const q = qp.get('q');
+    const catParam = qp.get('cat');
     const itemDeepLink = qp.get('item');
     if (q) {
       hub.q = q;
       if ($('global-search-input')) $('global-search-input').value = q;
       if ($('cat-search-input')) $('cat-search-input').value = q;
     }
-    if (v && ['catalog', 'deals', 'audit', 'compare', 'sniper', 'garage'].includes(v)) {
+    if (catParam && CAT_LABELS[catParam]) {
+      hub.cat = catParam;
+      const grp = CAT_GROUPS.find((g) => Array.isArray(g.cats) && g.cats.includes(catParam));
+      hub.group = grp ? grp.id : 'all';
+    }
+    const hasBuilderParams = ['b', 'p', 'r', 'm', 'sf', 'cb', 'gb', 's', 'mon', 'incd', 'vram', 'ramg', 'ssd'].some((k) => qp.has(k));
+    if (v && ['home', 'builder', 'configurator', 'heatmap', 'catalog', 'deals', 'audit', 'compare', 'sniper', 'garage', 'collection', 'admin'].includes(v)) {
       switchView(v, { skipUrl: true });
+    } else if (catParam) {
+      switchView('catalog', { skipUrl: true });
+    } else if (hasBuilderParams && !q && !itemDeepLink) {
+      switchView('builder', { skipUrl: true });
+    } else {
+      switchView('home', { skipUrl: true });
+    }
+    if (v !== 'sniper') {
+      try {
+        if (localStorage.getItem(HAS_ALERTS_KEY) === '1') fetchAlerts();
+      } catch {
+        // ignore
+      }
     }
     if (itemDeepLink) {
       setTimeout(() => openPriceHistoryModal(itemDeepLink), 180);
@@ -1607,6 +2233,8 @@
   window.KonfigHub = {
     CAT_LABELS,
     switchView,
+    openCatalogCategory,
+    renderHomeStats,
     openProductProfile: openPriceHistoryModal,
     renderCatalogCard,
     formatItemSpecs,

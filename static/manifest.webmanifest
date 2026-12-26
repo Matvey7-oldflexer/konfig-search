@@ -1,15 +1,21 @@
 {
-  "name": "КОНФИГ — Поисковик техники и конфигуратор ПК РФ",
+  "name": "КОНФИГ — Подбор электроники, конфигуратор ПК и аудит цен",
   "short_name": "КОНФИГ",
-  "description": "Независимый поисковик 5 800+ товаров, карта магазинов РФ, аудит цен с маркетплейсов, снайпер скидок и инженерный конфигуратор ПК.",
+  "description": "Инженерный конфигуратор ПК, поиск реальных цен по России, карта магазинов, аудит ссылок и снайпер скидок",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5f4f0",
-  "theme_color": "#d9481e",
+  "background_color": "#0A0A0A",
+  "theme_color": "#0A0A0A",
   "lang": "ru",
   "icons": [
     {
-      "src": "/favicon.svg",
+      "src": "/logo.png?v=3",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.svg?v=3",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

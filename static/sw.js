@@ -1,17 +1,26 @@
-const CACHE_NAME = 'konfig-v4-shell-1';
+const CACHE_NAME = 'konfig-v4.6.0';
 const SHELL_ASSETS = [
   '/',
-  '/styles.css',
-  '/app.js',
-  '/search-hub.js',
-  '/v4-features.js',
-  '/favicon.svg',
+  '/styles.css?v=23',
+  '/motion.js?v=21',
+  '/app.js?v=22',
+  '/heatmap.js?v=20',
+  '/search-hub.js?v=20',
+  '/configurator.js?v=4',
+  '/v4-features.js?v=20',
+  '/admin.js?v=19',
   '/manifest.webmanifest',
+  '/favicon.ico?v=3',
+  '/favicon.svg?v=3',
+  '/logo.png?v=3',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -29,35 +38,26 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Never cache live API responses — prices must always be real-time
-  if (url.pathname.startsWith('/api/')) return;
 
-  // Network-first for HTML documents, stale-while-revalidate for static assets
-  if (req.mode === 'navigate' || url.pathname === '/') {
+  if (url.pathname.startsWith('/api/')) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match('/')))
+      fetch(req).catch(() => new Response(JSON.stringify({ ok: false, error: 'Нет подключения к сети' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const net = fetch(req)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || net;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const clone = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, clone)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });

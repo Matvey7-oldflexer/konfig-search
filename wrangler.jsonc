@@ -18,11 +18,14 @@
   },
   "vars": {
     "PUBLIC_BASE_URL": "https://konfig-search.otahaku082.workers.dev",
-    "BOT_USERNAME": ""
+    "BOT_USERNAME": "",
+    "ADMIN_OWNER_TOKEN_HASH": "dd6ca63d93cab94cd6a76cf46ac26c6d058d9e0c348805ecfba2d1293ca0c15d",
+    "ADMIN_OWNER_LABEL": "DESKTOP-G1CQ8UD, Windows (matvey)"
   },
   "assets": {
     "directory": "./static",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    "run_worker_first": ["/", "/index.html", "/_snap/*"]
   },
   "d1_databases": [
     {
@@ -33,6 +36,6 @@
     }
   ],
   "triggers": {
-    "crons": ["0 */6 * * *"]
+    "crons": ["0 4 * * *"]
   }
 }

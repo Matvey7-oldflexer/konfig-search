@@ -30,6 +30,13 @@
         "domain": "oldi.ru",
         "delivery": "Доставка по всей РФ и пункты выдачи, на рынке с 1992 года",
         "live_supported": true
+      },
+      {
+        "id": "dns",
+        "name": "DNS",
+        "domain": "dns-shop.ru",
+        "delivery": "Федеральная сеть: самовывоз 0 ₽ по всей РФ",
+        "live_supported": true
       }
     ],
     "cities": [
@@ -104,7 +111,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 22,
-        "multicore": 12
+        "multicore": 12,
+        "passmark_score": 2762
       }
     },
     {
@@ -141,7 +149,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 50,
-        "multicore": 34
+        "multicore": 34,
+        "passmark_score": 13948
       }
     },
     {
@@ -183,7 +192,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 49,
-        "multicore": 46
+        "multicore": 46,
+        "passmark_score": 19000
       }
     },
     {
@@ -226,7 +236,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 62,
-        "multicore": 52
+        "multicore": 52,
+        "passmark_score": 21450
       }
     },
     {
@@ -267,7 +278,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 50,
-        "multicore": 49
+        "multicore": 49,
+        "passmark_score": 19850
       }
     },
     {
@@ -307,7 +319,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 67,
-        "multicore": 66
+        "multicore": 66,
+        "passmark_score": 27100
       }
     },
     {
@@ -344,7 +357,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 64,
-        "multicore": 54
+        "multicore": 54,
+        "passmark_score": 19511
       }
     },
     {
@@ -381,7 +395,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 71,
-        "multicore": 67
+        "multicore": 67,
+        "passmark_score": 24871
       }
     },
     {
@@ -418,7 +433,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 74,
-        "multicore": 70
+        "multicore": 70,
+        "passmark_score": 25374
       }
     },
     {
@@ -455,7 +471,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 84,
-        "multicore": 84
+        "multicore": 84,
+        "passmark_score": 38203
       }
     },
     {
@@ -493,7 +510,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 78,
-        "multicore": 64
+        "multicore": 64,
+        "passmark_score": 26487
       }
     },
     {
@@ -531,26 +549,26 @@
       },
       "benchmarks": {
         "gaming_ipc": 68,
-        "multicore": 63
+        "multicore": 63,
+        "passmark_score": 25200
       }
     },
     {
       "id": "cpu_r5_7600",
       "category": "cpu",
-      "name": "AMD Ryzen 5 7600 / 7600X",
+      "name": "AMD Ryzen 5 7600",
       "brand": "AMD",
       "mpn": "100-000001015",
       "tier": 3,
       "match_rules": {
         "all": [
-          "ryzen"
-        ],
-        "any": [
-          "7600x",
-          "7600 "
+          "ryzen",
+          "7600"
         ],
         "exclude": [
+          "7600x",
           "7600x3d",
+          "7600xt",
           "ноутбук",
           "пк ",
           "пэвм",
@@ -573,7 +591,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 81,
-        "multicore": 67
+        "multicore": 67,
+        "passmark_score": 26950
       }
     },
     {
@@ -612,7 +631,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 83,
-        "multicore": 78
+        "multicore": 78,
+        "passmark_score": 34300
       }
     },
     {
@@ -650,7 +670,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 85,
-        "multicore": 70
+        "multicore": 70,
+        "passmark_score": 30000
       }
     },
     {
@@ -662,7 +683,10 @@
       "tier": 4,
       "match_rules": {
         "all": [
-          "ultra",
+          "ultra"
+        ],
+        "any": [
+          "245kf",
           "245k"
         ],
         "exclude": [
@@ -688,7 +712,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 81,
-        "multicore": 84
+        "multicore": 84,
+        "passmark_score": 43008
       }
     },
     {
@@ -726,7 +751,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 88,
-        "multicore": 84
+        "multicore": 84,
+        "passmark_score": 36900
       }
     },
     {
@@ -738,7 +764,10 @@
       "tier": 4,
       "match_rules": {
         "all": [
-          "ultra",
+          "ultra"
+        ],
+        "any": [
+          "265kf",
           "265k"
         ],
         "exclude": [
@@ -764,7 +793,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 85,
-        "multicore": 94
+        "multicore": 94,
+        "passmark_score": 58450
       }
     },
     {
@@ -802,7 +832,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 95,
-        "multicore": 77
+        "multicore": 77,
+        "passmark_score": 34280
       }
     },
     {
@@ -840,7 +871,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 100,
-        "multicore": 84
+        "multicore": 84,
+        "passmark_score": 39913
       }
     },
     {
@@ -879,7 +911,8 @@
       },
       "benchmarks": {
         "gaming_ipc": 90,
-        "multicore": 100
+        "multicore": 100,
+        "passmark_score": 65650
       }
     },
     {
@@ -927,7 +960,8 @@
         "gaming_4k": 17,
         "rt_score": 28,
         "ai_tflops": 28,
-        "render_score": 34
+        "render_score": 34,
+        "passmark_score": 12444
       }
     },
     {
@@ -975,7 +1009,8 @@
         "gaming_4k": 25,
         "rt_score": 38,
         "ai_tflops": 38,
-        "render_score": 44
+        "render_score": 44,
+        "passmark_score": 16693
       }
     },
     {
@@ -1023,7 +1058,8 @@
         "gaming_4k": 24,
         "rt_score": 28,
         "ai_tflops": 30,
-        "render_score": 34
+        "render_score": 34,
+        "passmark_score": 16447
       }
     },
     {
@@ -1071,7 +1107,8 @@
         "gaming_4k": 27,
         "rt_score": 48,
         "ai_tflops": 42,
-        "render_score": 48
+        "render_score": 48,
+        "passmark_score": 19474
       }
     },
     {
@@ -1119,7 +1156,8 @@
         "gaming_4k": 29,
         "rt_score": 44,
         "ai_tflops": 38,
-        "render_score": 42
+        "render_score": 42,
+        "passmark_score": 18200
       }
     },
     {
@@ -1167,7 +1205,8 @@
         "gaming_4k": 34,
         "rt_score": 58,
         "ai_tflops": 56,
-        "render_score": 60
+        "render_score": 60,
+        "passmark_score": 20568
       }
     },
     {
@@ -1216,7 +1255,8 @@
         "gaming_4k": 36,
         "rt_score": 52,
         "ai_tflops": 48,
-        "render_score": 50
+        "render_score": 50,
+        "passmark_score": 19731
       }
     },
     {
@@ -1265,7 +1305,8 @@
         "gaming_4k": 39,
         "rt_score": 63,
         "ai_tflops": 62,
-        "render_score": 64
+        "render_score": 64,
+        "passmark_score": 21665
       }
     },
     {
@@ -1314,7 +1355,8 @@
         "gaming_4k": 55,
         "rt_score": 62,
         "ai_tflops": 58,
-        "render_score": 58
+        "render_score": 58,
+        "passmark_score": 22981
       }
     },
     {
@@ -1363,7 +1405,8 @@
         "gaming_4k": 45,
         "rt_score": 56,
         "ai_tflops": 54,
-        "render_score": 55
+        "render_score": 55,
+        "passmark_score": 20150
       }
     },
     {
@@ -1412,7 +1455,8 @@
         "gaming_4k": 47,
         "rt_score": 66,
         "ai_tflops": 66,
-        "render_score": 68
+        "render_score": 68,
+        "passmark_score": 22641
       }
     },
     {
@@ -1460,7 +1504,8 @@
         "gaming_4k": 65,
         "rt_score": 80,
         "ai_tflops": 76,
-        "render_score": 79
+        "render_score": 79,
+        "passmark_score": 28688
       }
     },
     {
@@ -1509,7 +1554,8 @@
         "gaming_4k": 76,
         "rt_score": 76,
         "ai_tflops": 72,
-        "render_score": 70
+        "render_score": 70,
+        "passmark_score": 26930
       }
     },
     {
@@ -1557,7 +1603,8 @@
         "gaming_4k": 83,
         "rt_score": 89,
         "ai_tflops": 86,
-        "render_score": 90
+        "render_score": 90,
+        "passmark_score": 32340
       }
     },
     {
@@ -1603,7 +1650,8 @@
         "gaming_4k": 91,
         "rt_score": 94,
         "ai_tflops": 92,
-        "render_score": 94
+        "render_score": 94,
+        "passmark_score": 35652
       }
     },
     {
@@ -1649,7 +1697,8 @@
         "gaming_4k": 100,
         "rt_score": 100,
         "ai_tflops": 100,
-        "render_score": 100
+        "render_score": 100,
+        "passmark_score": 39047
       }
     },
     {
@@ -1739,16 +1788,17 @@
       "tier": 3,
       "match_rules": {
         "all": [
-          "b550",
-          "wifi"
+          "b550m"
         ],
         "any": [
-          "msi",
-          "asus",
-          "gigabyte",
-          "asrock"
+          "wifi",
+          "wi-fi"
         ],
-        "exclude": [],
+        "exclude": [
+          "standard-atx",
+          "b550-plus",
+          "tomahawk"
+        ],
         "min_price": 8000,
         "max_price": 22000
       },
@@ -1859,18 +1909,18 @@
       "tier": 3,
       "match_rules": {
         "all": [
-          "b760",
-          "ddr4",
-          "wifi"
+          "b760m",
+          "ddr4"
         ],
         "any": [
-          "msi",
-          "gigabyte",
-          "asus",
-          "asrock"
+          "wifi",
+          "wi-fi"
         ],
         "exclude": [
-          "ddr5"
+          "ddr5",
+          "d5",
+          "itx",
+          "b760i"
         ],
         "min_price": 9000,
         "max_price": 22000
@@ -1894,25 +1944,31 @@
     {
       "id": "mobo_b760_ddr5",
       "category": "mobo",
-      "name": "Материнская плата B760 DDR5 (LGA1700)",
+      "name": "Материнская плата B760M Pro DDR5 (LGA1700)",
       "brand": "MSI / Gigabyte / ASUS",
       "mpn": "LGA1700-B760-D5",
       "tier": 3,
       "match_rules": {
         "all": [
-          "b760"
+          "b760m"
         ],
         "any": [
-          "msi",
-          "gigabyte",
-          "asus",
-          "asrock"
+          "pg lightning",
+          "pro rs",
+          "bomber",
+          "mortar",
+          "b760m-p",
+          "b760m-e"
         ],
         "exclude": [
           "ddr4",
-          "d4"
+          "d4",
+          "wifi",
+          "wi-fi",
+          "itx",
+          "b760i"
         ],
-        "min_price": 8000,
+        "min_price": 7500,
         "max_price": 22000
       },
       "specs": {
@@ -2260,17 +2316,22 @@
           "16гб"
         ],
         "exclude": [
-          "2x8",
+          "32gb",
+          "2х16",
+          "8 гб x 2",
+          "ecc",
+          "so-dimm",
+          "32 гб",
+          "8gb x 2",
+          "х 2 шт",
           "2х8",
           "2x16",
-          "2х16",
           "kit",
-          "so-dimm",
-          "sodimm",
-          "ecc",
+          "2x8gb",
           "reg",
-          "32gb",
-          "32 гб"
+          "sodimm",
+          "x 2 шт",
+          "2x8"
         ],
         "min_price": 4000,
         "max_price": 22000
@@ -2551,7 +2612,13 @@
           "внешн",
           "external",
           "u.2",
-          "sl500"
+          "sl500",
+          "uv500",
+          "a55",
+          "ast280",
+          "exegate",
+          "sa400",
+          "mts"
         ],
         "min_price": 4500,
         "max_price": 16000
@@ -2559,7 +2626,7 @@
       "specs": {
         "gb": 500,
         "interface": "NVMe",
-        "pcie_gen": 4,
+        "pcie_gen": 3,
         "has_dram": false,
         "read_mbs": 3500,
         "tbw": 180
@@ -2580,32 +2647,72 @@
         "all": [],
         "any": [
           "nv3",
-          "legend",
+          "legend 800",
+          "legend 850",
+          "legend 860",
+          "legend 900",
           "sn580",
+          "sn5000",
           "sn770",
           "p3 plus",
+          "p310",
           "mp44",
-          "nm620",
-          "m.2"
+          "nm790",
+          "us75",
+          "q4x",
+          "q4u",
+          "q4l",
+          "m450",
+          "m452",
+          "m460",
+          "m470",
+          "m480",
+          "p400",
+          "vp4300",
+          "g440e",
+          "nv5000"
         ],
         "exclude": [
+          "240",
+          "250",
+          "256",
+          "480",
           "500gb",
           "512gb",
+          "500гб",
+          "512гб",
+          "500 gb",
+          "512 gb",
+          "500 гб",
+          "512 гб",
           "2tb",
+          "2 tb",
+          "2тб",
+          "2 тб",
           "4tb",
+          "4 tb",
+          "4тб",
+          "4 тб",
           "2000",
           "2048",
           "4000",
+          "8tb",
+          "8000",
           "2.5",
           "sata",
           "внешн",
           "external",
+          "portable",
+          "pcie 3.0",
+          "pci-e 3.0",
+          "gen3",
           "990 pro",
           "kc3000",
           "sn850",
           "u.2",
           "сервер",
-          "exegate"
+          "exegate",
+          "cbr"
         ],
         "min_price": 11000,
         "max_price": 24000
@@ -2681,24 +2788,54 @@
           "m.2",
           "nvme",
           "nv3",
-          "legend",
+          "legend 8",
+          "legend 9",
           "sn580",
           "sn770",
-          "p3",
-          "nm620",
+          "p3 plus",
+          "p310",
+          "nm790",
           "us75",
-          "pcie"
+          "q4x",
+          "q4u",
+          "p400",
+          "m450",
+          "m480"
         ],
         "exclude": [
           "2.5",
           "sata",
           "внешн",
           "external",
+          "portable",
+          "pcie 3.0",
+          "pci-e 3.0",
+          "gen3",
+          "pcie 5.0",
+          "pci-e 5.0",
+          "gen5",
+          "as2280p4",
+          "p300",
+          "p320",
+          "nv2000",
+          "nv3000",
+          "legend 710",
           "990 pro",
           "kc3000",
           "sn850",
+          "9100 pro",
+          "t700",
           "u.2",
-          "sl500"
+          "sl500",
+          "480",
+          "500",
+          "512",
+          "1tb",
+          "1000",
+          "1024",
+          "4tb",
+          "4000",
+          "cbr"
         ],
         "min_price": 18000,
         "max_price": 42000
@@ -2798,7 +2935,7 @@
     {
       "id": "psu_pf550",
       "category": "psu",
-      "name": "DeepCool PF500 / PF550 550W",
+      "name": "DeepCool PF550 550W",
       "brand": "DeepCool",
       "mpn": "DEEPCOOL-PF550",
       "tier": 2,
@@ -2807,11 +2944,14 @@
           "deepcool"
         ],
         "any": [
-          "pf500",
-          "pf550",
-          "pf600"
+          "pf550"
         ],
-        "exclude": [],
+        "exclude": [
+          "pf500",
+          "pf600",
+          "pf700",
+          "pf750"
+        ],
         "min_price": 2800,
         "max_price": 6500
       },
@@ -2885,12 +3025,13 @@
           "a750bn",
           "a750gn",
           "p750gm",
-          "pl750d",
-          "pq750g",
-          "pn750m"
+          "pl750d"
         ],
         "exclude": [
-          "sfx"
+          "sfx",
+          "pq750g",
+          "pn750m",
+          "a750gl"
         ],
         "min_price": 4500,
         "max_price": 12000
@@ -3550,7 +3691,8 @@
       "benchmarks": {
         "gaming_ipc": 68,
         "multicore": 56,
-        "ai_mem_bw": 74
+        "ai_mem_bw": 74,
+        "passmark_score": 24300
       },
       "match_rules": {
         "all": [
@@ -3589,7 +3731,8 @@
       "benchmarks": {
         "gaming_ipc": 79,
         "multicore": 65,
-        "ai_mem_bw": 84
+        "ai_mem_bw": 84,
+        "passmark_score": 28250
       },
       "match_rules": {
         "all": [
@@ -3628,7 +3771,8 @@
       "benchmarks": {
         "gaming_ipc": 84,
         "multicore": 78,
-        "ai_mem_bw": 86
+        "ai_mem_bw": 86,
+        "passmark_score": 35450
       },
       "match_rules": {
         "all": [
@@ -3667,7 +3811,8 @@
       "benchmarks": {
         "gaming_ipc": 85,
         "multicore": 92,
-        "ai_mem_bw": 92
+        "ai_mem_bw": 92,
+        "passmark_score": 51200
       },
       "match_rules": {
         "all": [
@@ -3707,7 +3852,8 @@
       "benchmarks": {
         "gaming_ipc": 89,
         "multicore": 95,
-        "ai_mem_bw": 95
+        "ai_mem_bw": 95,
+        "passmark_score": 54300
       },
       "match_rules": {
         "all": [
@@ -3745,7 +3891,8 @@
       "benchmarks": {
         "gaming_ipc": 100,
         "multicore": 100,
-        "ai_mem_bw": 98
+        "ai_mem_bw": 98,
+        "passmark_score": 70100
       },
       "match_rules": {
         "all": [
@@ -3781,7 +3928,8 @@
       "benchmarks": {
         "gaming_ipc": 71,
         "multicore": 68,
-        "ai_mem_bw": 76
+        "ai_mem_bw": 76,
+        "passmark_score": 27491
       },
       "match_rules": {
         "all": [
@@ -3817,7 +3965,8 @@
       "benchmarks": {
         "gaming_ipc": 81,
         "multicore": 80,
-        "ai_mem_bw": 82
+        "ai_mem_bw": 82,
+        "passmark_score": 37278
       },
       "match_rules": {
         "all": [
@@ -3853,7 +4002,8 @@
       "benchmarks": {
         "gaming_ipc": 76,
         "multicore": 80,
-        "ai_mem_bw": 82
+        "ai_mem_bw": 82,
+        "passmark_score": 33800
       },
       "match_rules": {
         "all": [
@@ -3889,7 +4039,8 @@
       "benchmarks": {
         "gaming_ipc": 85,
         "multicore": 89,
-        "ai_mem_bw": 88
+        "ai_mem_bw": 88,
+        "passmark_score": 45500
       },
       "match_rules": {
         "all": [
@@ -3925,7 +4076,8 @@
       "benchmarks": {
         "gaming_ipc": 87,
         "multicore": 95,
-        "ai_mem_bw": 92
+        "ai_mem_bw": 92,
+        "passmark_score": 51900
       },
       "match_rules": {
         "all": [
@@ -3961,7 +4113,8 @@
       "benchmarks": {
         "gaming_ipc": 90,
         "multicore": 98,
-        "ai_mem_bw": 94
+        "ai_mem_bw": 94,
+        "passmark_score": 58000
       },
       "match_rules": {
         "all": [
@@ -3997,7 +4150,8 @@
       "benchmarks": {
         "gaming_ipc": 72,
         "multicore": 68,
-        "ai_mem_bw": 84
+        "ai_mem_bw": 84,
+        "passmark_score": 30926
       },
       "match_rules": {
         "all": [
@@ -4033,7 +4187,8 @@
       "benchmarks": {
         "gaming_ipc": 86,
         "multicore": 100,
-        "ai_mem_bw": 96
+        "ai_mem_bw": 96,
+        "passmark_score": 67200
       },
       "match_rules": {
         "all": [
@@ -4072,7 +4227,8 @@
         "gaming_4k": 28,
         "rt_score": 52,
         "ai_tflops": 52,
-        "render_score": 54
+        "render_score": 54,
+        "passmark_score": 16667
       },
       "match_rules": {
         "all": [
@@ -4114,7 +4270,8 @@
         "gaming_4k": 26,
         "rt_score": 32,
         "ai_tflops": 30,
-        "render_score": 38
+        "render_score": 38,
+        "passmark_score": 17895
       },
       "match_rules": {
         "all": [
@@ -4153,7 +4310,8 @@
         "gaming_4k": 72,
         "rt_score": 74,
         "ai_tflops": 66,
-        "render_score": 68
+        "render_score": 68,
+        "passmark_score": 25382
       },
       "match_rules": {
         "all": [
@@ -4320,19 +4478,19 @@
         ],
         "any": [
           "ds3h",
-          "pro",
-          "gaming",
-          "prime",
+          "tuf",
           "aorus",
-          "mortal",
-          "mortar",
-          "bomber"
+          "prime",
+          "b760m-a",
+          "gaming plus"
         ],
         "exclude": [
           "ddr4",
           "d4",
           "wifi",
-          "wi-fi"
+          "wi-fi",
+          "itx",
+          "b760i"
         ],
         "min_price": 7500,
         "max_price": 20000
@@ -4366,17 +4524,19 @@
         "any": [
           "gaming x",
           "tomahawk",
-          "pro",
-          "tuf",
-          "prime",
-          "aorus",
-          "ds3h",
-          "pg"
+          "gaming plus",
+          "tuf gaming b760-plus",
+          "prime b760-plus",
+          "b760 pro",
+          "b760-p",
+          "aorus"
         ],
         "exclude": [
           "b760m",
           "b760i",
           "itx",
+          "micro-atx",
+          "matx",
           "ddr4",
           "d4"
         ],
@@ -4420,8 +4580,12 @@
         ],
         "exclude": [
           "b860m",
+          "b860mt",
           "b860i",
-          "itx"
+          "itx",
+          "micro-atx",
+          "microatx",
+          "matx"
         ],
         "min_price": 11500,
         "max_price": 32000
@@ -4447,11 +4611,12 @@
       "match_rules": {
         "all": [
           "ddr5",
-          "32"
+          "6400mhz"
         ],
         "any": [
-          "6400",
-          "6400mhz"
+          "2x16gb",
+          "2x16",
+          "32gb"
         ],
         "exclude": [
           "so-dimm",
@@ -4519,7 +4684,8 @@
       },
       "benchmarks": {
         "speed": 100,
-        "endurance": 98
+        "endurance": 98,
+        "ssd_score": 100
       },
       "match_rules": {
         "all": [],
@@ -4556,7 +4722,8 @@
       },
       "benchmarks": {
         "speed": 96,
-        "endurance": 100
+        "endurance": 100,
+        "ssd_score": 96
       },
       "match_rules": {
         "all": [],
@@ -4598,7 +4765,8 @@
       },
       "benchmarks": {
         "cooling": 76,
-        "quiet": 84
+        "quiet": 84,
+        "cooling_quality": 76
       },
       "match_rules": {
         "all": [],
@@ -4636,7 +4804,8 @@
       },
       "benchmarks": {
         "cooling": 91,
-        "quiet": 88
+        "quiet": 88,
+        "cooling_quality": 91
       },
       "match_rules": {
         "all": [
@@ -4671,7 +4840,8 @@
       },
       "benchmarks": {
         "cooling": 90,
-        "quiet": 84
+        "quiet": 84,
+        "cooling_quality": 90
       },
       "match_rules": {
         "all": [
@@ -4715,7 +4885,8 @@
       },
       "benchmarks": {
         "cooling": 97,
-        "quiet": 94
+        "quiet": 94,
+        "cooling_quality": 97
       },
       "match_rules": {
         "all": [
@@ -4758,7 +4929,8 @@
       },
       "benchmarks": {
         "airflow": 84,
-        "build_quality": 82
+        "build_quality": 82,
+        "case_quality": 83
       },
       "match_rules": {
         "all": [],
@@ -4800,7 +4972,8 @@
       },
       "benchmarks": {
         "airflow": 94,
-        "build_quality": 90
+        "build_quality": 90,
+        "case_quality": 92
       },
       "match_rules": {
         "all": [],
@@ -4841,7 +5014,8 @@
       },
       "benchmarks": {
         "airflow": 93,
-        "build_quality": 95
+        "build_quality": 95,
+        "case_quality": 94
       },
       "match_rules": {
         "all": [

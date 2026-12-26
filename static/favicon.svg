@@ -1,5 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#141413"/>
-  <rect x="7" y="7" width="18" height="18" rx="2.5" fill="none" stroke="#f5f4f0" stroke-width="2"/>
-  <rect x="12" y="12" width="8" height="8" fill="#d9481e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <style>
+    .k-stroke { stroke: #8CF53B; }
+    .k-fill { fill: #A8F946; }
+    @media (prefers-color-scheme: light) {
+      .k-stroke { stroke: #00802E; }
+      .k-fill { fill: #009B38; }
+    }
+  </style>
+  <g class="k-stroke" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="4.4" d="M64 15.5 L119 110.7 L9 110.7 Z"/>
+    <path stroke-width="4.0" d="M52.5 46.6 L64 26.7 L75.5 46.6"/>
+    <path stroke-width="4.0" d="M30.2 85.3 L18.7 105.1 L41.6 105.1"/>
+    <path stroke-width="4.0" d="M86.4 105.1 L109.3 105.1 L97.8 85.3"/>
+    <circle cx="64" cy="79" r="27.4" stroke-width="4.4"/>
+    <rect x="52" y="67" width="24" height="24" rx="2.8" stroke-width="2.8"/>
+    <path stroke-width="2.4" d="M55.6 67 V61.2 M59.8 67 V61.2 M64 67 V61.2 M68.2 67 V61.2 M72.4 67 V61.2"/>
+    <path stroke-width="2.4" d="M76 70.6 H81.8 M76 74.8 H81.8 M76 79 H81.8 M76 83.2 H81.8 M76 87.4 H81.8"/>
+    <path stroke-width="2.4" d="M55.6 91 V96.8 M59.8 91 V96.8 M64 91 V96.8 M68.2 91 V96.8 M72.4 91 V96.8"/>
+    <path stroke-width="2.4" d="M52 70.6 H46.2 M52 74.8 H46.2 M52 79 H46.2 M52 83.2 H46.2 M52 87.4 H46.2"/>
+  </g>
+  <rect class="k-fill" x="59.6" y="74.6" width="8.8" height="8.8" rx="1.8"/>
 </svg>

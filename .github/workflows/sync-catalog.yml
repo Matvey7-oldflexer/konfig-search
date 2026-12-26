@@ -2,8 +2,8 @@ name: KONFIG Autonomous Catalog Sync (D1)
 
 on:
   schedule:
-    # Runs every 4 hours on a PUBLIC repo (0 private Actions minutes consumed!)
-    - cron: '17 */4 * * *'
+    # Runs once daily at 03:17 UTC to stay comfortably within Cloudflare D1 Free tier write limits (100k/day)
+    - cron: '17 3 * * *'
   workflow_dispatch:
 
 concurrency:
@@ -27,13 +27,15 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_D1_DB_ID: ${{ secrets.CLOUDFLARE_D1_DB_ID || vars.CLOUDFLARE_D1_DB_ID }}
+          CLOUDFLARE_D1_DB_ID: ${{ secrets.CLOUDFLARE_D1_DB_ID || vars.CLOUDFLARE_D1_DB_ID || 'b0296dc9-5d90-4666-8374-b887fa7fec46' }}
           YML_FEED_URLS: ${{ secrets.YML_FEED_URLS || vars.YML_FEED_URLS }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "CLOUDFLARE_API_TOKEN is not configured yet — running crawler verification only."
+            echo "[DRY-RUN] CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is missing — running crawler + SQL batch generation only (D1 NOT updated)."
             python scripts/autonomous_sync.py --batch-size 400
-            echo "Add CLOUDFLARE_API_TOKEN (D1:Edit) in Repo Settings -> Secrets -> Actions to enable direct D1 upload."
+            echo "Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in Repo Settings -> Secrets -> Actions to enable remote D1 upload."
           else
+            echo "[APPLY-REMOTE] Applying catalog sync to Cloudflare D1 ($CLOUDFLARE_D1_DB_ID)..."
             python scripts/autonomous_sync.py --apply-remote --use-d1-api --batch-size 350
+            echo "[APPLIED TO D1] Autonomous sync completed."
           fi

@@ -31,7 +31,14 @@ if str(ROOT) not in sys.path:
 from engine.catalog_store import CatalogStore
 from engine.compatibility import audit_build
 from engine.live_stores import RawStoreListing, matches_canonical_model
-from engine.models import UserRequest
+from engine.methodology import (
+    build_cpu_gpu_heatmap,
+    compute_catalog_analytics,
+    compute_heatmap_cell_z,
+    compute_raw_component_score,
+    evaluate_cpu_gpu_balance,
+)
+from engine.models import Component, UserRequest
 from engine.solver import PCBuildSolver
 from engine.yml_adapter import CitilinkYmlAdapter
 
@@ -49,7 +56,7 @@ class TestKonfigV2Engine(unittest.TestCase):
     def test_live_snapshot_has_4_russian_stores_and_direct_urls(self) -> None:
         """All loaded offers must come from real verified Russian stores with direct https URLs."""
         stores = {s["id"]: s for s in self.store.list_stores()}
-        for sid in ("compday", "regard", "28bit", "oldi"):
+        for sid in ("compday", "regard", "28bit", "oldi", "dns"):
             self.assertIn(sid, stores)
             self.assertGreater(stores[sid]["in_stock_models"], 0, f"Store {sid} has 0 in-stock models")
 
@@ -434,6 +441,234 @@ class TestKonfigV2Engine(unittest.TestCase):
         self.assertEqual(b2["parts"]["cooler"]["specs"]["radiator_mm"], 0)
         self.assertGreaterEqual(b2["parts"]["ram"]["specs"]["gb"], 32)
         self.assertEqual(b2["delivery"]["city"]["name"], "Сочи")
+
+    def test_methodology_passmark_weighted_specs_and_heatmap_api(self) -> None:
+        """Verifies PassMark normalization, RAM/Case weighted specs, 0-100 benefits, Z formula, and /api/heatmap."""
+        pc_cat = self.store.get_catalog_by_category("kamensk", store_filter="all")
+        analytics = compute_catalog_analytics(pc_cat)
+        self.assertGreater(len(analytics), 80)
+        for item_id, entry in analytics.items():
+            self.assertGreaterEqual(entry["score"], 0.0, f"{item_id} score < 0")
+            self.assertLessEqual(entry["score"], 100.0, f"{item_id} score > 100")
+            self.assertGreaterEqual(entry["benefit"], 0.0, f"{item_id} benefit < 0")
+            self.assertLessEqual(entry["benefit"], 100.0, f"{item_id} benefit > 100")
+
+        for cpu in pc_cat["cpu"]:
+            self.assertEqual(analytics[cpu.id]["score_source"], "passmark_cpu")
+        for gpu in pc_cat["gpu"]:
+            self.assertEqual(analytics[gpu.id]["score_source"], "passmark_gpu")
+
+        # RAM weighted score must ignore total stick count & RGB lighting (per-stick GB, MHz, CL matter)
+        sc_2x16, _ = compute_raw_component_score(
+            "ram", "ram_a", "RAM 2x16GB DDR5-6000 CL30 RGB",
+            {"ram_type": "DDR5", "gb": 32, "sticks": 2, "mhz": 6000, "cl": 30, "rgb": True},
+            {},
+        )
+        sc_1x16, _ = compute_raw_component_score(
+            "ram", "ram_b", "RAM 1x16GB DDR5-6000 CL30",
+            {"ram_type": "DDR5", "gb": 16, "sticks": 1, "mhz": 6000, "cl": 30, "rgb": False},
+            {},
+        )
+        self.assertEqual(sc_2x16, sc_1x16)
+
+        # Case score rewards GPU clearance, cooler clearance, and included fans
+        sc_good_case, _ = compute_raw_component_score(
+            "case", "c_good", "Mesh Case",
+            {"max_gpu_length_mm": 410, "max_cooler_height_mm": 175, "fans_included": 4, "airflow_tier": 4, "supported_radiators": [360]},
+            {},
+        )
+        sc_cramped_case, _ = compute_raw_component_score(
+            "case", "c_bad", "Small Case",
+            {"max_gpu_length_mm": 280, "max_cooler_height_mm": 150, "fans_included": 1, "airflow_tier": 1, "supported_radiators": []},
+            {},
+        )
+        self.assertGreater(sc_good_case, sc_cramped_case)
+
+        # Point 7 formula: optimal(cpu, gpu) = sqrt(1 / max(250, |1.25 * raw_cpu - raw_gpu|)), log-normalized (0, 100]
+        z_exact = compute_heatmap_cell_z({"raw_score": 20000.0, "benefit": 80.0}, {"raw_score": 25000.0, "benefit": 75.0})
+        self.assertEqual(z_exact["pair_benefit"], 6000.0)
+        self.assertTrue(z_exact["perf_optimal"])
+        self.assertTrue(z_exact["on_curve"])
+        self.assertAlmostEqual(z_exact["optimal_factor"], round((1.0 / 250.0) ** 0.5, 4), places=4)
+        self.assertGreater(z_exact["z"], 0.0)
+        self.assertLessEqual(z_exact["z"], 100.0)
+
+        z_mismatch = compute_heatmap_cell_z({"raw_score": 20000.0, "benefit": 80.0}, {"raw_score": 35000.0, "benefit": 75.0})
+        self.assertEqual(z_mismatch["pair_benefit"], 6000.0)
+        self.assertTrue(z_mismatch["perf_optimal"])
+        self.assertAlmostEqual(z_mismatch["optimal_factor"], 0.01, places=4)
+        self.assertLess(z_mismatch["z"], z_exact["z"])
+
+        # PassMark GPU >= 1.25 * PassMark CPU rule
+        self.assertTrue(evaluate_cpu_gpu_balance(20000.0, 25000.0)["perf_optimal"])
+        self.assertFalse(evaluate_cpu_gpu_balance(20000.0, 24000.0)["perf_optimal"])
+        self.assertEqual(evaluate_cpu_gpu_balance(20000.0, 25000.0)["target_cpu"], 20000)
+
+        # Synthetic heatmap checks global (0, 100] normalization & perf_optimal threshold
+        synth_cpus = [
+            Component(id="c_mid", category="cpu", name="Mid CPU", brand="Intel", mpn="", price=5000, in_stock=True, tier=2, specs={}, benchmarks={"passmark_score": 12000}),
+            Component(id="c_high", category="cpu", name="Top CPU", brand="AMD", mpn="", price=50000, in_stock=True, tier=5, specs={}, benchmarks={"passmark_score": 70000}),
+        ]
+        synth_gpus = [
+            Component(id="g_hi", category="gpu", name="RTX 4090", brand="NVIDIA", mpn="", price=90000, in_stock=True, tier=5, specs={"vendor": "NVIDIA"}, benchmarks={"passmark_score": 38000}),
+            Component(id="g_amd_mid", category="gpu", name="RX 6600", brand="AMD", mpn="", price=25000, in_stock=True, tier=3, specs={"vendor": "AMD"}, benchmarks={"passmark_score": 15200}),
+            Component(id="g_amd_lo", category="gpu", name="RX 550", brand="AMD", mpn="", price=7000, in_stock=True, tier=1, specs={"vendor": "AMD"}, benchmarks={"passmark_score": 1900}),
+        ]
+        synth_hm_all = build_cpu_gpu_heatmap({"cpu": synth_cpus, "gpu": synth_gpus})
+        synth_hm_amd = build_cpu_gpu_heatmap({"cpu": synth_cpus, "gpu": synth_gpus}, gpu_brand="amd")
+        self.assertEqual(synth_hm_all["norm_bounds"], synth_hm_amd["norm_bounds"])
+        row_by_cpu = {row[0]["cpu_id"]: row for row in synth_hm_amd["matrix"]}
+        mid_perf = [cell for cell in row_by_cpu["c_mid"] if cell["perf_optimal"]]
+        self.assertEqual(len(mid_perf), 1)
+        self.assertEqual(mid_perf[0]["gpu_id"], "g_amd_mid")
+        high_perf = [cell for cell in row_by_cpu["c_high"] if cell["perf_optimal"]]
+        self.assertEqual(len(high_perf), 0)
+
+        # Real HTTP /api/heatmap verification
+        import app as web_app
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), web_app.AppHandler)
+        port = server.server_address[1]
+        t = threading.Thread(target=server.serve_forever, daemon=True)
+        t.start()
+        try:
+            base = f"http://127.0.0.1:{port}"
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            with opener.open(f"{base}/api/heatmap?city=moscow") as r:
+                self.assertEqual(r.status, 200)
+                hm = json.loads(r.read().decode("utf-8"))
+            self.assertTrue(hm["ok"])
+            cpus = hm["cpus"]
+            gpus = hm["gpus"]
+            self.assertGreater(len(cpus), 10)
+            self.assertGreater(len(gpus), 10)
+            self.assertEqual(len({c["name"].strip().lower() for c in cpus}), len(cpus))
+            self.assertEqual(len({g["name"].strip().lower() for g in gpus}), len(gpus))
+            self.assertEqual(cpus, sorted(cpus, key=lambda x: x["score"]))
+            self.assertEqual(gpus, sorted(gpus, key=lambda x: (-x["score"], -x["raw_score"], x["price"])))
+            self.assertEqual(len(hm["matrix"]), len(cpus))
+            self.assertEqual(len(hm["matrix"][0]), len(gpus))
+            all_z = [cell["z"] for row in hm["matrix"] for cell in row]
+            self.assertTrue(all(0.0 < z <= 100.0 for z in all_z))
+            self.assertLessEqual(hm["max_z"], 100.0)
+            self.assertGreater(len(hm["top_pairs"]), 0)
+            self.assertEqual(hm["top_pairs"], sorted(hm["top_pairs"], key=lambda x: x["z_raw"], reverse=True))
+            self.assertIn("formula_z", hm["methodology"])
+            self.assertIn("formula_optimal", hm["methodology"])
+
+            with opener.open(f"{base}/api/heatmap?city=moscow&cpu_brand=amd&gpu_brand=nvidia") as r:
+                hm_f = json.loads(r.read().decode("utf-8"))
+            self.assertTrue(hm_f["ok"])
+            self.assertTrue(all(c["brand"].lower() == "amd" for c in hm_f["cpus"]))
+            self.assertTrue(all("rtx" in g["name"].lower() or "nvidia" in g["brand"].lower() for g in hm_f["gpus"]))
+            # Global (0, 100) stability across brand filter
+            self.assertEqual(hm_f["norm_bounds"], hm["norm_bounds"])
+            z_map = {(cell["cpu_id"], cell["gpu_id"]): cell["z"] for row in hm["matrix"] for cell in row}
+            for row in hm_f["matrix"]:
+                for cell in row:
+                    self.assertEqual(cell["z"], z_map[(cell["cpu_id"], cell["gpu_id"])])
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_zero_hallucination_spec_extraction(self) -> None:
+        """Verifies deep zero-hallucination spec extraction on real descriptions vs empty descriptions."""
+        from engine.spec_extractor import extract_rich_specs
+
+        rikor = extract_rich_specs(
+            "laptop",
+            "Rikor Neuro 1 15 OP-03 (RL-AC03)",
+            "Intel Celeron N5100, 1.0 GHz - 2.8 GHz, 8192 Mb, 15.6\" Full HD 1920x1080, 256 Gb SSD, Intel UHD Graphics, Windows 11 Home, серый, 1.7 кг",
+        )
+        self.assertEqual(rikor["cpu_model"], "Intel Celeron N5100")
+        self.assertEqual(rikor["ram_gb"], 8)
+        self.assertEqual(rikor["ssd_gb"], 256)
+        self.assertEqual(rikor["resolution"], "1920×1080")
+        self.assertEqual(rikor["os"], "Windows 11 Home")
+        self.assertEqual(rikor["weight_kg"], 1.7)
+        self.assertNotIn("vram_gb", rikor)
+
+        osio = extract_rich_specs("laptop", "OSiO BaseLine B150i Blue (B150i-012c)", "")
+        self.assertNotIn("cpu_model", osio)
+        self.assertNotIn("ram_gb", osio)
+        self.assertNotIn("ssd_gb", osio)
+        self.assertNotIn("vram_gb", osio)
+
+        ssd = extract_rich_specs(
+            "ssd",
+            "Накопитель SSD 60Gb Exegate NextPro (UV500TS60)",
+            "внутренний SSD, 2.5', 60 Гб, SATA-III, чтение: 450 Мб/сек, запись: 400 Мб/сек, TLC",
+        )
+        self.assertEqual(ssd["gb"], 60)
+        self.assertEqual(ssd["interface"], "SATA-III")
+        self.assertEqual(ssd["read_mbs"], 450)
+        self.assertEqual(ssd["write_mbs"], 400)
+        self.assertNotIn("pcie_gen", ssd)
+
+        xeon = extract_rich_specs(
+            "cpu",
+            "Процессор Intel Xeon Silver 4110 OEM",
+            "Socket 3647, 8-ядерный, 2100 МГц, Turbo: 3000 МГц, Skylake-SP, Кэш L2 - 8192 Кб, Кэш L3 - 11264 Кб, 14 нм, 85 Вт",
+        )
+        self.assertEqual(xeon["socket"], "Socket 3647")
+        self.assertEqual(xeon["cores"], 8)
+        self.assertEqual(xeon["base_clock_ghz"], 2.1)
+        self.assertEqual(xeon["boost_clock_ghz"], 3.0)
+        self.assertEqual(xeon["tdp"], 85)
+        self.assertEqual(xeon["l3_cache"], "11 МБ")
+
+        mon = extract_rich_specs(
+            "monitor",
+            "Монитор LG UltraGear 27GN800",
+            "27\", 2560x1440, IPS, 144 Гц, 1 мс, 350 кд/м, DisplayPort, HDMI, цвет: черный, вес: 5.8 кг",
+        )
+        self.assertEqual(mon["diagonal_in"], 27.0)
+        self.assertEqual(mon["resolution"], "2560×1440")
+        self.assertEqual(mon["refresh_hz"], 144)
+        self.assertEqual(mon["brightness_nits"], 350)
+        self.assertEqual(mon["panel_type"], "IPS")
+        self.assertTrue(mon["has_dp"])
+
+        g160_res = self.solver.solve(
+            UserRequest.from_dict({"budget": 160_000, "profile": "gaming", "resolution": "1440p"}),
+            use_cache=False,
+        )
+        self.assertTrue(g160_res["ok"])
+        val_b = g160_res["builds"]["value"]
+        upg_b = g160_res["builds"]["quiet_upgrade"]
+        self.assertEqual(val_b["mode_title"], "Оптимальная")
+        self.assertLessEqual(int(val_b["parts"]["ram"]["specs"].get("gb", 16)), 32)
+        self.assertEqual(upg_b["mode_title"], "Под апгрейд")
+        self.assertIn("upgrade_plan", upg_b)
+        self.assertGreater(len(upg_b["upgrade_plan"].get("steps", [])), 0)
+
+        gt420 = extract_rich_specs(
+            "gpu",
+            "Видеокарта NVIDIA GeForce GT 420 AFOX 4GB (AF420-4096D3L2)",
+            "PCI-E 2.0, ядро - 700 МГц, 4 ГБ памяти DDR3 1333 МГц , 128 бит, VGA, DVI, HDMI, длина 159 мм, Retail",
+        )
+        self.assertEqual(gt420["vram_type"], "DDR3")
+        self.assertEqual(gt420["bus_width_bit"], 128)
+        self.assertEqual(gt420["core_clock_mhz"], 700)
+        self.assertEqual(gt420["length_mm"], 159)
+        self.assertIn("HDMI", gt420["outputs"])
+
+    def test_unlimited_budget_and_high_budget_parsing(self) -> None:
+        """Verifies removal of 1.2M RUB cap and unlimited budget solver execution."""
+        high_req = UserRequest.from_dict({"budget": 3_500_000, "profile": "local_ai"})
+        self.assertEqual(high_req.budget, 3_500_000)
+        self.assertFalse(high_req.budget_unlimited)
+
+        unlim_req = UserRequest.from_dict({"budget_unlimited": True, "profile": "local_ai"})
+        self.assertTrue(unlim_req.budget_unlimited)
+        self.assertGreaterEqual(unlim_req.budget, 1_000_000_000)
+
+        res = self.solver.solve(unlim_req, use_cache=False)
+        self.assertTrue(res["ok"])
+        max_b = res["builds"]["max_perf"]
+        self.assertEqual(max_b["budget_diff"], 0)
+        self.assertFalse(any(w["code"] == "OVER_BUDGET" for w in max_b["diagnostics"]["warnings"]))
 
 
 if __name__ == "__main__":
